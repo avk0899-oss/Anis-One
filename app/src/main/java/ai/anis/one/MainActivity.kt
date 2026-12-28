@@ -725,25 +725,73 @@ private fun VoicePage(onStart: () -> Unit) {
 
 @Composable
 private fun ModulePage(title: String, description: String, onAsk: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
+    var question by remember(title) { mutableStateOf("") }
+    val prompts = when (title) {
+        "Learn" -> listOf("Teach me a new topic step by step", "Make a 7-day study plan", "Create a quiz and check my answers", "Explain this topic with simple examples")
+        "Career" -> listOf("Improve my CV for a job", "Prepare me for an interview", "Suggest careers based on my skills", "Make a practical job-search plan")
+        "Health" -> listOf("Explain a health topic in simple words", "Create a beginner wellness routine", "Suggest balanced meal ideas", "Help me prepare questions for my doctor")
+        "Finance" -> listOf("Create a monthly budget", "Help me build an emergency fund", "Explain saving and compound interest", "Make a debt repayment plan")
+        "Connect" -> listOf("Draft a professional message", "Plan a team project", "Help me resolve a communication issue", "Create a meeting agenda")
+        "Business" -> listOf("Create a business plan outline", "Research a business idea", "Build a marketing plan", "Estimate startup costs and risks")
+        "Life" -> listOf("Build a daily routine", "Turn my goals into weekly steps", "Help me organize my priorities", "Create a habit tracker plan")
+        "Humanity" -> listOf("Explain a major global challenge", "Suggest ways to help my community", "Compare solutions to a social problem", "Explore sustainable living ideas")
+        else -> listOf("Explain an emerging technology", "Explore future career trends", "Compare possible future scenarios", "Separate proven facts from predictions")
+    }
+    val guidance = when (title) {
+        "Learn" -> "Act as a patient personal tutor. Adapt to the learner's level, explain in clear steps, use examples, check understanding, and finish with a short practice question."
+        "Career" -> "Act as a practical career coach. Give actionable job-search, CV and interview guidance. Never invent qualifications or job vacancies; warn about recruitment scams and fees."
+        "Health" -> "Provide general evidence-informed health education, not diagnosis or a replacement for a clinician. Ask for missing context when needed, mention important warning signs, and recommend urgent local medical help for emergencies. Do not prescribe medication or dosages."
+        "Finance" -> "Provide financial education and budgeting help, not personalized investment, tax or legal advice. State assumptions, show calculations where useful, explain risks, and never guarantee returns."
+        "Connect" -> "Act as a communication and collaboration assistant. Be respectful, clear and practical; provide ready-to-use drafts, agendas and action lists when useful."
+        "Business" -> "Act as a careful small-business planning assistant. Structure advice into customer, problem, offer, market validation, costs, risks and next steps. Label estimates and do not invent market facts."
+        "Life" -> "Act as a supportive planning assistant. Turn broad goals into realistic, manageable actions and avoid judgment or unrealistic promises."
+        "Humanity" -> "Give balanced, inclusive and respectful explanations. Distinguish established facts from uncertainty, consider different communities and focus on constructive, evidence-aware solutions."
+        else -> "Explore science, technology and future scenarios thoughtfully. Separate established evidence, plausible forecasts and speculation; include uncertainty and potential benefits and risks."
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("SPECIAL SPACE", title)
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
-        Spacer(Modifier.height(18.dp))
-        val prompts = listOf(
-            "Create a practical $title plan for me",
-            "Explain important $title concepts with examples",
-            "Give me a step-by-step $title guide",
-            "What questions should I consider about $title?"
+        Spacer(Modifier.height(14.dp))
+        Text("What would you like help with?", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
+        OutlinedTextField(
+            value = question,
+            onValueChange = { question = it },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            placeholder = { Text("Type your question or describe your goal...") },
+            minLines = 3,
+            maxLines = 5,
+            shape = RoundedCornerShape(14.dp)
         )
+        Button(
+            onClick = { if (question.isNotBlank()) onAsk("ANIS ONE $title assistant. $guidance\n\nUser request: ${question.trim()}\n\nGive a useful, structured answer with practical next steps.") },
+            enabled = question.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
+            shape = RoundedCornerShape(12.dp)
+        ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Ask $title assistant") }
+        Spacer(Modifier.height(20.dp))
+        Text("QUICK START", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
         prompts.forEach { prompt ->
-            Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onAsk(prompt) }, color = Soft, shape = RoundedCornerShape(14.dp)) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(prompt, Modifier.weight(1f), fontSize = 13.sp)
+            Surface(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
+                    onAsk("ANIS ONE $title assistant. $guidance\n\nUser request: $prompt\n\nGive a useful, structured answer with practical next steps.")
+                },
+                color = Soft,
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(prompt, Modifier.weight(1f), fontSize = 13.sp, color = Ink)
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
                 }
             }
         }
-        Text("Choose a prompt to continue in AI Chat. Health and finance responses are informational, not professional advice.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
+        if (title == "Health" || title == "Finance") {
+            Text(
+                if (title == "Health") "Health information is educational and cannot replace a qualified healthcare professional. For emergencies, contact local emergency services."
+                else "Finance information is educational, not personalized investment, tax or legal advice. Check important decisions with a qualified professional.",
+                color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 14.dp)
+            )
+        }
     }
 }
 
