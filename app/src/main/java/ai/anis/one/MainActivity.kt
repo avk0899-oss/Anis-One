@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.PI
@@ -207,7 +210,7 @@ fun AnisOneApp() {
                     "Explore" -> ExplorePage(onSelect = { selectedPage = it })
                     "History" -> HistoryPage(lines) { selectedPage = "Chat" }
                     "Plans" -> PlansPage()
-                    "Profile" -> ProfilePage()
+                    "Profile" -> ProfilePage(lines)
                     "Search" -> ToolQueryPage("Web Search", "search", "Search the web for current information and source links.")
                     "Deep Research" -> ToolQueryPage("Deep Research", "research", "Create a structured report using web sources and citations.")
                     "News" -> ToolQueryPage("News", "news", "Find recent news articles related to your topic.")
@@ -463,24 +466,113 @@ private fun PlanCard(name: String, price: String, limit: String, details: List<S
 }
 
 @Composable
-private fun ProfilePage() {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
+private fun ProfilePage(lines: MutableList<ChatLine>) {
+    val auth = remember { FirebaseAuth.getInstance() }
+    val db = remember { FirebaseFirestore.getInstance() }
+    val scope = rememberCoroutineScope()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var createAccount by remember { mutableStateOf(false) }
+    var userEmail by remember { mutableStateOf(auth.currentUser?.email.orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         SectionHeading("ACCOUNT", "Your Profile")
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Person, contentDescription = null, tint = BrandRed, modifier = Modifier.size(30.dp))
             }
             Column(Modifier.padding(start = 14.dp)) {
-                Text("Guest User", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Text("Demo account", color = Muted, fontSize = 12.sp)
+                Text(if (userEmail.isBlank()) "Guest User" else userEmail, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(if (userEmail.isBlank()) "Not signed in" else "Firebase account", color = Muted, fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(20.dp))
-        listOf("Sign in / Create account", "Language", "Notifications", "Privacy & Security", "Help & Support", "About ANIS ONE").forEach {
+        Spacer(Modifier.height(18.dp))
+        if (userEmail.isBlank()) {
+            Text(if (createAccount) "Create your account" else "Sign in to ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password (6+ characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = {
+                if (email.isBlank() || password.length < 6 || busy) {
+                    status = "Enter a valid email and a password with at least 6 characters."
+                } else {
+                    busy = true
+                    status = ""
+                    scope.launch {
+                        try {
+                            val result = if (createAccount) auth.createUserWithEmailAndPassword(email.trim(), password).await()
+                                else auth.signInWithEmailAndPassword(email.trim(), password).await()
+                            userEmail = result.user?.email.orEmpty()
+                            status = "Signed in successfully."
+                        } catch (e: Exception) {
+                            status = e.message ?: "Authentication failed. Check Firebase Email/Password sign-in is enabled."
+                        } finally { busy = false }
+                    }
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+                Text(if (busy) "Please wait..." else if (createAccount) "Create account" else "Sign in")
+            }
+            TextButton(onClick = { createAccount = !createAccount; status = "" }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (createAccount) "Already have an account? Sign in" else "New here? Create account", color = BrandRed)
+            }
+        } else {
+            Button(onClick = {
+                if (busy) return@Button
+                busy = true
+                scope.launch {
+                    try {
+                        val messages = lines.takeLast(300).map { mapOf("text" to it.text, "fromUser" to it.fromUser) }
+                        db.collection("users").document(auth.currentUser!!.uid)
+                            .collection("chats").document("current")
+                            .set(mapOf("messages" to messages, "updatedAt" to System.currentTimeMillis())).await()
+                        status = "Chat history saved securely to your account."
+                    } catch (e: Exception) {
+                        status = e.message ?: "Could not save cloud history. Create the Firestore database first."
+                    } finally { busy = false }
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+                Text(if (busy) "Syncing..." else "Save chat history to cloud")
+            }
+            OutlinedButton(onClick = {
+                if (busy) return@OutlinedButton
+                busy = true
+                scope.launch {
+                    try {
+                        val snapshot = db.collection("users").document(auth.currentUser!!.uid)
+                            .collection("chats").document("current").get().await()
+                        val messages = snapshot.get("messages") as? List<*>
+                        if (messages != null) {
+                            val restored = messages.mapNotNull { item ->
+                                val data = item as? Map<*, *> ?: return@mapNotNull null
+                                val text = data["text"] as? String ?: return@mapNotNull null
+                                ChatLine(text, data["fromUser"] as? Boolean ?: false)
+                            }
+                            lines.clear()
+                            lines.addAll(restored.takeLast(300))
+                            status = "Cloud history restored."
+                        } else status = "No cloud history found for this account."
+                    } catch (e: Exception) {
+                        status = e.message ?: "Could not restore cloud history."
+                    } finally { busy = false }
+                }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Restore cloud history") }
+            OutlinedButton(onClick = {
+                auth.signOut()
+                userEmail = ""
+                status = "Signed out."
+            }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+        }
+        if (status.isNotBlank()) Text(status, color = if (status.contains("success", true) || status.contains("saved", true) || status.contains("restored", true)) Color(0xFF188038) else BrandRed, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(16.dp))
+        listOf("Language", "Notifications", "Privacy & Security", "Help & Support", "About ANIS ONE").forEach {
             Text(it, Modifier.fillMaxWidth().padding(vertical = 14.dp), color = Ink)
             HorizontalDivider(color = Border)
         }
-        Text("Account features will be connected after authentication setup.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("Cloud history is private to the signed-in account. Enable Email/Password in Firebase Authentication and create a Firestore database before using sync.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
     }
 }
 
