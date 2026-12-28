@@ -74,14 +74,15 @@ async function generateImage(env, prompt) {
   if (!image) throw new Error("Image provider returned no image data");
   return { imageBase64: image, revisedPrompt: data.data?.[0]?.revised_prompt || prompt };
 }
-async function searchWeb(env, query, depth = "basic") {
+async function searchWeb(env, query, depth = "basic", topic = "general") {
   if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
   const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       api_key: env.Tavily_Api_Key, query, search_depth: depth,
-      topic: "general", max_results: depth === "advanced" ? 8 : 6,
+      topic, max_results: depth === "advanced" ? 8 : 6,
+      ...(topic === "news" ? { time_range: "week" } : {}),
       include_answer: true, include_raw_content: false
     })
   });
@@ -151,10 +152,16 @@ export default {
         // Route current-news questions through live web search before drafting the answer.
         const newsIntent = /\b(latest|breaking|news|headlines|today|current affairs|aaj|aj|khabar|khabrain)\b/i.test(message);
         if (newsIntent) {
-          const live = await searchWeb(env, message, "advanced");
+          // Prefer the dedicated news index, then fall back to general web search.
+          let live = await searchWeb(env, message, "advanced", "news");
           if (live.error) return json(live, 503);
-          const evidence = live.results.map((r, i) => `[${i + 1}] ${r.title}\\nURL: ${r.url}\\nEvidence: ${r.content}`).join("\\n\\n");
-          const prompt = `Answer the user's current-news question using the live search evidence below. Summarize the newest relevant developments, include dates when available, distinguish confirmed facts from uncertainty, and do not invent details. If the evidence is weak or unrelated, say so clearly. Finish with a Sources list using the exact supplied titles and URLs. User question: ${message}\\n\\nLive search evidence:\\n${evidence}`;
+          if (!live.results?.length) live = await searchWeb(env, message + " Pakistan latest news", "advanced", "general");
+          if (live.error) return json(live, 503);
+          if (!live.results?.length) {
+            return json({ reply: "Live search did not return any matching news articles. Try the News tool or a more specific topic.", sources: [] });
+          }
+          const evidence = live.results.map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\nEvidence: ${r.content}`).join("\n\n");
+          const prompt = `Answer the user's current-news question using the live search evidence below. Summarize the newest relevant developments, include dates when available, distinguish confirmed facts from uncertainty, and do not invent details. If the evidence is weak or unrelated, say so clearly. Finish with a Sources list using the exact supplied titles and URLs. User question: ${message}\n\nLive search evidence:\n${evidence}`;
           const drafted = await gemini(env, prompt);
           if (drafted.error) return json(drafted, 503);
           return json({ reply: drafted.reply, sources: live.results.map(({ title, url }) => ({ title, url })) });
