@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -200,6 +201,7 @@ fun AnisOneApp() {
                     "Profile" -> ProfilePage()
                     "Search" -> ToolQueryPage("Web Search", "search", "Search the web for current information and source links.")
                     "Deep Research" -> ToolQueryPage("Deep Research", "research", "Create a structured report using web sources and citations.")
+                    "News" -> ToolQueryPage("News", "news", "Find recent news articles related to your topic.")
                     "Files" -> FileLibraryPage(onUseText = { content ->
                         sendMessage("Please analyze this document and answer based on its contents:\n\n$content")
                     })
@@ -264,6 +266,7 @@ private fun HomePage(onSelect: (String) -> Unit) {
         SectionHeading("AI TOOLS", "Explore what you can do")
         val tools = listOf(
             Triple("Web Search", "Find information online", "Search"),
+            Triple("Latest News", "Explore recent news", "News"),
             Triple("Deep Research", "Explore topics in depth", "Deep Research"),
             Triple("Upload Files", "Ask about your documents", "Files"),
             Triple("AI Images", "Create from your ideas", "Images"),
@@ -327,7 +330,7 @@ private fun ToolCard(title: String, subtitle: String, modifier: Modifier = Modif
 private fun ExplorePage(onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("DISCOVER", "Explore ANIS ONE")
-        val pages = listOf("Web Search", "Deep Research", "Files", "Voice", "Images", "Learn", "Career", "Health", "Finance", "Connect", "Business", "Life", "Humanity", "Future", "Plans", "Admin")
+        val pages = listOf("Web Search", "Deep Research", "News", "Files", "Voice", "Images", "Learn", "Career", "Health", "Finance", "Connect", "Business", "Life", "Humanity", "Future", "Plans", "Admin")
         pages.forEach { page ->
             Row(Modifier.fillMaxWidth().clickable { onSelect(when (page) { "Web Search" -> "Search"; else -> page }) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(36.dp).background(Color(0xFFFFF1F3), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
@@ -355,6 +358,12 @@ private fun MenuPage(onSelect: (String) -> Unit) {
 
 @Composable
 private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String) -> Unit) {
+    val context = LocalContext.current
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember {
+        TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS }
+    }
+    DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
     if (lines.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AnisLogo(58)
@@ -373,7 +382,20 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String
             lines.forEach { line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start) {
                     Surface(color = if (line.fromUser) Color(0xFFFFE9ED) else Soft, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 320.dp)) {
-                        Text(line.text, Modifier.padding(14.dp), color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
+                        Column(Modifier.padding(14.dp)) {
+                            Text(line.text, color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
+                            if (!line.fromUser) {
+                                TextButton(
+                                    onClick = { if (ttsReady) tts.speak(line.text, TextToSpeech.QUEUE_FLUSH, null, "anis_reply") },
+                                    enabled = ttsReady,
+                                    contentPadding = PaddingValues(top = 4.dp)
+                                ) {
+                                    Icon(Icons.Default.VolumeUp, contentDescription = "Read aloud", modifier = Modifier.size(16.dp), tint = BrandRed)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Read aloud", fontSize = 11.sp, color = BrandRed)
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
