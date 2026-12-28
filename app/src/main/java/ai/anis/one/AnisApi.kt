@@ -2,7 +2,10 @@ package ai.anis.one
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -16,21 +19,9 @@ object AnisApi {
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
     suspend fun news(query: String): AnisResult = request("news", query)
     suspend fun generateImage(prompt: String): String = withContext(Dispatchers.IO) {
-        val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "POST"
-            connection.connectTimeout = 20000
-            connection.readTimeout = 120000
-            connection.doOutput = true
-            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            val payload = JSONObject().put("action", "image").put("message", prompt)
-            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-            val code = connection.responseCode
-            val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = JSONObject(raw.ifBlank { "{}" })
-            if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Image service error ($code)" })
-            json.optString("imageBase64").takeIf { it.isNotBlank() } ?: throw IllegalStateException("No image returned")
-        } finally { connection.disconnect() }
+        val response = post("image", prompt, 120000)
+        response.optString("imageBase64").takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException(response.optString("error").ifBlank { "Image service returned no image data." })
     }
 
     suspend fun search(query: String): String = format(webSearch(query))
@@ -42,17 +33,47 @@ object AnisApi {
         if (result.sources.isNotEmpty()) {
             append("\n\nSources:")
             result.sources.forEachIndexed { index, source ->
-                append("\n").append(index + 1).append(". ").append(source.first).append("\n").append(source.second)
+                append("\n").append(index + 1).append(". ").append(source.first)
+                append("\n").append(source.second)
             }
         }
     }
 
     private suspend fun request(action: String, message: String): AnisResult = withContext(Dispatchers.IO) {
+        val json = post(action, message, 90000)
+        val text = json.optString("reply")
+            .ifBlank { json.optString("answer") }
+            .ifBlank { json.optString("message") }
+        val sourcesValue = json.opt("sources") ?: json.opt("results") ?: json.opt("articles")
+        val sources = mutableListOf<Pair<String, String>>()
+        when (sourcesValue) {
+            is JSONArray -> for (i in 0 until sourcesValue.length()) {
+                val item = sourcesValue.opt(i)
+                val title: String
+                val url: String
+                when (item) {
+                    is JSONObject -> {
+                        title = item.optString("title").ifBlank { item.optString("source") }.ifBlank { "Source ${i + 1}" }
+                        url = item.optString("url")
+                    }
+                    is String -> {
+                        title = "Source ${i + 1}"
+                        url = item
+                    }
+                    else -> continue
+                }
+                if (url.startsWith("https://") || url.startsWith("http://")) sources.add(title to url)
+            }
+        }
+        AnisResult(text.ifBlank { "The service responded, but did not include a readable answer. Please try again." }, sources)
+    }
+
+    private fun post(action: String, message: String, timeout: Int): JSONObject {
         val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 20000
-            connection.readTimeout = 90000
+            connection.readTimeout = timeout
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val payload = JSONObject().put("action", action).put("message", message)
@@ -60,21 +81,37 @@ object AnisApi {
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val json = JSONObject(raw.ifBlank { "{}" })
-            if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Server error ($code)" })
-            val text = json.optString("reply").ifBlank { json.optString("answer") }
-            val sourcesJson = json.optJSONArray("sources") ?: json.optJSONArray("results") ?: json.optJSONArray("articles")
-            val sources = buildList {
-                if (sourcesJson != null) for (i in 0 until sourcesJson.length()) {
-                    val item = sourcesJson.optJSONObject(i) ?: continue
-                    val title = item.optString("title").ifBlank { item.optString("source") }
-                    val url = item.optString("url")
-                    if (url.startsWith("https://") || url.startsWith("http://")) add(title to url)
-                }
+            val json = parseObject(raw)
+            if (code !in 200..299 || json.has("error")) {
+                val detail = json.optString("error").ifBlank { json.optString("message") }
+                throw IllegalStateException(detail.ifBlank { "ANIS ONE server error ($code). Please try again." })
             }
-            AnisResult(text.ifBlank { "No response was returned." }, sources)
+            return json
+        } catch (e: Exception) {
+            if (e is IllegalStateException) throw e
+            throw IllegalStateException(
+                when (e) {
+                    is java.net.SocketTimeoutException -> "The AI service took too long to respond. Please try again."
+                    is java.net.UnknownHostException -> "Internet or API server connection is unavailable."
+                    else -> e.message ?: "Could not connect to ANIS ONE."
+                }, e
+            )
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun parseObject(raw: String): JSONObject {
+        if (raw.isBlank()) throw IllegalStateException("ANIS ONE server returned an empty response.")
+        try {
+            return JSONObject(raw)
+        } catch (_: JSONException) {
+            // Some gateways wrap JSON as a quoted JSON string. Unwrap it safely.
+            val value = JSONTokener(raw).nextValue()
+            if (value is String) {
+                try { return JSONObject(value) } catch (_: JSONException) { }
+            }
+            throw IllegalStateException("Unexpected response from ANIS ONE server. Please update the app or try again.")
         }
     }
 }
