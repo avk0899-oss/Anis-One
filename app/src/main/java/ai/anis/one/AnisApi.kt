@@ -14,6 +14,18 @@ object AnisApi {
     suspend fun sendMessage(message: String): String = request("chat", message).text
     suspend fun webSearch(query: String): AnisResult = request("search", query)
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
+    suspend fun search(query: String): String = format(webSearch(query))
+    suspend fun research(query: String): String = format(deepResearch(query))
+
+    private fun format(result: AnisResult): String = buildString {
+        append(result.text)
+        if (result.sources.isNotEmpty()) {
+            append("\n\nSources:")
+            result.sources.forEachIndexed { index, source ->
+                append("\n").append(index + 1).append(". ").append(source.first).append("\n").append(source.second)
+            }
+        }
+    }
 
     private suspend fun request(action: String, message: String): AnisResult = withContext(Dispatchers.IO) {
         val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
