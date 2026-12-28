@@ -8,10 +8,10 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 
 async function gemini(env, prompt) {
-  if (!env.Gemini_Api_key) return { error: "Gemini_Api_key secret is not configured" };
+  if (!(env.Gemini_Api_key || env.Gemini_Api_Key)) return { error: "Gemini_Api_key secret is not configured" };
   const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": env.Gemini_Api_key },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": (env.Gemini_Api_key || env.Gemini_Api_Key) },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: { temperature: 0.5, maxOutputTokens: 3000 }
@@ -25,10 +25,10 @@ async function gemini(env, prompt) {
 }
 
 async function openai(env, prompt) {
-  if (!env.Openai_Api_Key) return { error: "Openai_Api_Key secret is not configured" };
+  if (!(env.Openai_Api_Key || env.Open_Api_Key)) return { error: "Openai_Api_Key secret is not configured" };
   const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.Openai_Api_Key}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${(env.Openai_Api_Key || env.Open_Api_Key)}` },
     body: JSON.stringify({
       model: "gpt-4o-mini",
       messages: [{ role: "user", content: prompt }],
@@ -93,10 +93,10 @@ export default {
     if (request.method === "GET") return json({
       status: "online", service: "ANIS ONE API",
       capabilities: {
-        chat: Boolean(env.Gemini_Api_key),
+        chat: Boolean((env.Gemini_Api_key || env.Gemini_Api_Key)),
         webSearch: Boolean(env.Tavily_Api_Key),
-        deepResearch: Boolean(env.Gemini_Api_key && env.Tavily_Api_Key),
-        openai: Boolean(env.Openai_Api_Key),
+        deepResearch: Boolean((env.Gemini_Api_key || env.Gemini_Api_Key) && env.Tavily_Api_Key),
+        openai: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
         news: Boolean(env.News_Api_Key)
       }
     });
