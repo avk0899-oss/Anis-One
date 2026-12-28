@@ -152,8 +152,8 @@ fun AnisOneApp() {
                     "History" -> HistoryPage(lines) { selectedPage = "Chat" }
                     "Plans" -> PlansPage()
                     "Profile" -> ProfilePage()
-                    "Search" -> InfoPage("Web Search", "Search the live internet and explore current information with source links.", listOf("Live web results", "Source links and citations", "Recent information"), "API connection later")
-                    "Deep Research" -> InfoPage("Deep Research", "A guided research workspace for detailed questions and structured reports.", listOf("Research question", "Multiple sources", "Evidence summary", "Final report"), "Research service later")
+                    "Search" -> ToolQueryPage("Web Search", "search", "Search the web for current information and source links.")
+                    "Deep Research" -> ToolQueryPage("Deep Research", "research", "Create a structured report using web sources and citations.")
                     "Files" -> InfoPage("File Library", "A workspace for asking questions about your documents and notes.", listOf("PDF documents", "Word documents", "Images and notes", "Document summaries"), "File processing later")
                     "Voice" -> InfoPage("Voice Assistant", "Speak naturally with ANIS ONE and listen to answers.", listOf("Voice input", "Speech to text", "Read answers aloud"), "Voice services later")
                     "Images" -> InfoPage("AI Image Studio", "Turn your ideas into original images with a text prompt.", listOf("Text to image", "Prompt helper", "Image gallery"), "Image generation later")
@@ -438,5 +438,67 @@ private fun ModulePage(title: String, description: String) {
             }
         }
         Text("Module preview • AI tools will be connected later.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
+    }
+}
+
+
+@Composable
+private fun ToolQueryPage(title: String, action: String, description: String) {
+    var query by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        SectionHeading("ANIS ONE TOOL", title)
+        Text(description, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(16.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth().background(Soft, RoundedCornerShape(16.dp)).padding(15.dp),
+            minLines = 3,
+            maxLines = 6,
+            decorationBox = { inner ->
+                if (query.isEmpty()) Text("What would you like to find out?", color = Muted, fontSize = 14.sp)
+                inner()
+            }
+        )
+        Spacer(Modifier.height(10.dp))
+        Button(
+            onClick = {
+                val prompt = query.trim()
+                if (prompt.isNotEmpty() && !busy) {
+                    busy = true
+                    result = ""
+                    scope.launch {
+                        try {
+                            result = if (action == "research") AnisApi.research(prompt) else AnisApi.search(prompt)
+                        } catch (e: Exception) {
+                            result = e.message ?: "Service is not available yet."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                }
+            },
+            enabled = query.isNotBlank() && !busy,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(if (busy) "Working..." else if (action == "research") "Start research" else "Search web")
+        }
+        if (result.isNotBlank()) {
+            Spacer(Modifier.height(18.dp))
+            Text("RESULT", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(result, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
+            }
+        }
+        Text("Requires Gemini_Api_key and TAVILY_API_KEY secrets in Cloudflare Worker.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
