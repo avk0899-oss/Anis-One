@@ -6,104 +6,81 @@ const cors = {
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" }
 });
-const textOf = (data) => data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim() || "";
-
-async function askGemini(env, prompt) {
-  if (!env.Gemini_Api_key) throw new Error("Gemini API secret is not configured. Add Gemini_Api_key in Worker secrets.");
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+async function gemini(env, prompt) {
+  if (!env.Gemini_Api_key) return { error: "Gemini_Api_key secret is not configured" };
+  const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": env.Gemini_Api_key },
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.6, maxOutputTokens: 2500 }
+      generationConfig: { temperature: 0.5, maxOutputTokens: 3000 }
     })
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message || `Gemini request failed (${response.status})`);
-  const answer = textOf(data);
-  if (!answer) throw new Error("Gemini returned an empty response.");
-  return answer;
+  const data = await upstream.json();
+  if (!upstream.ok) throw new Error(data.error?.message || `Gemini request failed (${upstream.status})`);
+  const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
+  if (!reply) throw new Error("Gemini returned an empty response");
+  return { reply };
 }
-
-async function tavilySearch(env, query, depth = "basic") {
-  if (!env.TAVILY_API_KEY) throw new Error("Web Search needs the TAVILY_API_KEY Worker secret.");
+async function searchWeb(env, query, depth = "basic") {
+  if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
   const response = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      api_key: env.TAVILY_API_KEY,
-      query,
-      search_depth: depth,
-      topic: "general",
-      max_results: depth === "advanced" ? 8 : 5,
-      include_answer: true,
-      include_raw_content: false
+      api_key: env.Tavily_Api_Key, query, search_depth: depth,
+      topic: "general", max_results: depth === "advanced" ? 8 : 6,
+      include_answer: true, include_raw_content: false
     })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || data.error || `Search provider failed (${response.status})`);
-  return data;
+  return {
+    answer: data.answer || "",
+    results: (data.results || []).map(item => ({
+      title: item.title || "", url: item.url || "",
+      content: item.content || "", score: item.score || 0
+    }))
+  };
 }
-
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (request.method === "GET") return json({
-      status: "online",
-      service: "ANIS ONE API",
-      capabilities: ["chat", "search", "research"],
-      setup: {
-        gemini: Boolean(env.Gemini_Api_key),
-        webSearch: Boolean(env.TAVILY_API_KEY)
+      status: "online", service: "ANIS ONE API",
+      capabilities: {
+        chat: Boolean(env.Gemini_Api_key),
+        webSearch: Boolean(env.Tavily_Api_Key),
+        deepResearch: Boolean(env.Gemini_Api_key && env.Tavily_Api_Key)
       }
     });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
-
     try {
       const body = await request.json();
       const message = String(body.message || body.query || "").trim();
       const action = String(body.action || "chat").toLowerCase();
-      if (!message) return json({ error: "Message is required." }, 400);
-      if (message.length > 12000) return json({ error: "Message is too long (maximum 12,000 characters)." }, 413);
-
+      if (!message) return json({ error: "Message is required" }, 400);
+      if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)" }, 413);
       if (action === "chat") {
-        return json({ reply: await askGemini(env, message) });
+        const result = await gemini(env, message);
+        return result.error ? json(result, 503) : json(result);
       }
-
       if (action === "search") {
-        const data = await tavilySearch(env, message, "basic");
-        return json({
-          answer: data.answer || "",
-          results: (data.results || []).map(item => ({
-            title: item.title || "",
-            url: item.url || "",
-            content: item.content || "",
-            score: item.score ?? null
-          }))
-        });
+        const result = await searchWeb(env, message, "basic");
+        return result.error ? json(result, 503) : json(result);
       }
-
       if (action === "research") {
-        const data = await tavilySearch(env, message, "advanced");
-        const sources = (data.results || []).map((item, index) => ({
-          number: index + 1,
-          title: item.title || "Untitled source",
-          url: item.url || "",
-          content: String(item.content || "").slice(0, 3500)
-        }));
-        if (!sources.length) return json({ error: "No research sources were returned. Try a more specific question." }, 502);
-        const report = await askGemini(env,
-          "You are the ANIS ONE Deep Research assistant. Write a careful, structured report answering the user's question. Separate established facts from uncertainty, do not invent facts or sources, and cite claims using [1], [2] matching the supplied source list. End with a Sources section containing each supplied title and URL. If evidence is insufficient, say so.\n\nQUESTION:\n" +
-          message + "\n\nRESEARCH SOURCES:\n" + JSON.stringify(sources)
-        );
-        return json({ report, sources });
+        const research = await searchWeb(env, message, "advanced");
+        if (research.error) return json(research, 503);
+        const sourceText = research.results.map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\nEvidence: ${r.content}`).join("\n\n");
+        const prompt = `Prepare a careful research brief for this question: ${message}\n\nUse ONLY the supplied search evidence. Distinguish established facts from uncertainty, do not invent facts or citations, and include a Sources list using the exact URLs and titles supplied. If evidence is insufficient, say so.\n\nSearch evidence:\n${sourceText}`;
+        const drafted = await gemini(env, prompt);
+        if (drafted.error) return json(drafted, 503);
+        return json({ reply: drafted.reply, sources: research.results.map(({ title, url }) => ({ title, url })) });
       }
-
-      return json({ error: "Unknown action. Supported actions: chat, search, research." }, 400);
+      return json({ error: "Unknown action. Use chat, search, or research." }, 400);
     } catch (error) {
-      const message = error?.message || "Unexpected Worker error.";
-      const status = /not configured|needs the .* secret/i.test(message) ? 503 : 502;
-      return json({ error: message }, status);
+      return json({ error: error?.message || "Unexpected Worker error" }, 500);
     }
   }
 };
