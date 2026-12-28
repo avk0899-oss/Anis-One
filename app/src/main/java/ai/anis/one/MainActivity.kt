@@ -316,6 +316,7 @@ private fun HomePage(onSelect: (String) -> Unit) {
                 Text("View plans  ›", color = BrandRed, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             }
         }
+        BannerAd()
         Text("Demo preview • Online services will be connected in the next phase.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 16.dp))
     }
 }
