@@ -217,18 +217,18 @@ fun AnisOneApp() {
                     "Files" -> FileLibraryPage(onUseText = { content ->
                         sendMessage("Please analyze this document and answer based on its contents:\n\n$content")
                     })
-                    "Voice" -> InfoPage("Voice Assistant", "Speak naturally with ANIS ONE and listen to answers.", listOf("Voice input", "Speech to text", "Read answers aloud"), "Voice services later")
+                    "Voice" -> VoicePage(onStart = { selectedPage = "Chat" })
                     "Images" -> ImageStudioPage()
                     "Admin" -> InfoPage("Admin Dashboard", "A management workspace for app operations.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"), "Secure admin setup later")
-                    "Learn" -> ModulePage("Learn", "Learn new skills with guided explanations, study plans and practice.")
-                    "Career" -> ModulePage("Career", "Explore careers, improve your CV and prepare for interviews.")
-                    "Health" -> ModulePage("Health", "Understand general health information and prepare better questions for qualified professionals.")
-                    "Finance" -> ModulePage("Finance", "Learn about budgeting, saving and financial concepts.")
-                    "Connect" -> ModulePage("Connect", "Communicate, collaborate and organize your ideas.")
-                    "Business" -> ModulePage("Business", "Plan projects, explore markets and develop business ideas.")
-                    "Life" -> ModulePage("Life", "Organize goals, routines and everyday decisions.")
-                    "Humanity" -> ModulePage("Humanity", "Explore ideas that support people, communities and a better future.")
-                    "Future" -> ModulePage("Future", "Explore science, technology and emerging possibilities.")
+                    "Learn" -> ModulePage("Learn", "Learn new skills with guided explanations, study plans and practice.") { sendMessage(it) }
+                    "Career" -> ModulePage("Career", "Explore careers, improve your CV and prepare for interviews.") { sendMessage(it) }
+                    "Health" -> ModulePage("Health", "Understand general health information and prepare better questions for qualified professionals.") { sendMessage(it) }
+                    "Finance" -> ModulePage("Finance", "Learn about budgeting, saving and financial concepts.") { sendMessage(it) }
+                    "Connect" -> ModulePage("Connect", "Communicate, collaborate and organize your ideas.") { sendMessage(it) }
+                    "Business" -> ModulePage("Business", "Plan projects, explore markets and develop business ideas.") { sendMessage(it) }
+                    "Life" -> ModulePage("Life", "Organize goals, routines and everyday decisions.") { sendMessage(it) }
+                    "Humanity" -> ModulePage("Humanity", "Explore ideas that support people, communities and a better future.") { sendMessage(it) }
+                    "Future" -> ModulePage("Future", "Explore science, technology and emerging possibilities.") { sendMessage(it) }
                     else -> HomePage(onSelect = { selectedPage = it })
                 }
             }
@@ -595,20 +595,41 @@ private fun InfoPage(title: String, description: String, items: List<String>, st
 }
 
 @Composable
-private fun ModulePage(title: String, description: String) {
+private fun VoicePage(onStart: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(88.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Mic, contentDescription = null, tint = BrandRed, modifier = Modifier.size(42.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Voice Assistant", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text("Speak your question in chat, then listen to ANIS ONE read its answer aloud.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = onStart, colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Open voice chat") }
+        Text("Microphone availability depends on your Android speech-recognition service.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun ModulePage(title: String, description: String, onAsk: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         SectionHeading("SPECIAL SPACE", title)
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(18.dp))
-        listOf("Ask ANIS ONE", "Explore useful guides", "Create a personal plan", "Save helpful ideas").forEach {
-            Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), color = Soft, shape = RoundedCornerShape(14.dp)) {
+        val prompts = listOf(
+            "Create a practical $title plan for me",
+            "Explain important $title concepts with examples",
+            "Give me a step-by-step $title guide",
+            "What questions should I consider about $title?"
+        )
+        prompts.forEach { prompt ->
+            Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp).clickable { onAsk(prompt) }, color = Soft, shape = RoundedCornerShape(14.dp)) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(it, Modifier.weight(1f), fontSize = 13.sp)
+                    Text(prompt, Modifier.weight(1f), fontSize = 13.sp)
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
                 }
             }
         }
-        Text("Module preview • AI tools will be connected later.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
+        Text("Choose a prompt to continue in AI Chat. Health and finance responses are informational, not professional advice.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
 
