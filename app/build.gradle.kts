@@ -11,8 +11,9 @@ android {
         applicationId = "ai.anis.one"
         minSdk = 23
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        // Increase on every GitHub Actions build so Android accepts in-place updates.
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
     }
     buildFeatures { compose = true }
     compileOptions {
