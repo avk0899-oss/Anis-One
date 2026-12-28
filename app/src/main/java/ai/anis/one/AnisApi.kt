@@ -5,8 +5,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 object AnisApi {
-    // Update after deploying the ANIS ONE Worker.
-    private const val WORKER_URL = "https://anis-gpt-api.avk0899.workers.dev"
+    private const val WORKER_URL = "https://anis-one-api.avk0899.workers.dev"
     suspend fun sendMessage(message: String): String = withContext(Dispatchers.IO) {
         val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
         try {
