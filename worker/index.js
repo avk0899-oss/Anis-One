@@ -98,22 +98,29 @@ async function searchWeb(env, query, depth = "basic") {
 
 async function newsSearch(env, query) {
   if (!env.News_Api_Key) return { error: "News_Api_Key secret is not configured" };
+  const stopWords = new Set(["aj","aaj","kia","kya","ha","hai","hain","latest","recent","news","today","show","me","the","top","give","find","articles","article","related","to","my","your","topic","with","publication","dates","date","and","source","links","please","what","is","happening","in","pakistan"]);
+  const terms = String(query || "").toLowerCase().match(/[a-z0-9]+/g) || [];
+  let searchQuery = terms.filter(word => !stopWords.has(word)).join(" ").trim();
+  if (!searchQuery && /pakistan/i.test(query)) searchQuery = "Pakistan";
+  if (!searchQuery) searchQuery = String(query || "").trim().slice(0, 80);
   const url = new URL("https://newsapi.org/v2/everything");
-  url.searchParams.set("q", query);
+  url.searchParams.set("q", searchQuery);
   url.searchParams.set("language", "en");
   url.searchParams.set("sortBy", "publishedAt");
   url.searchParams.set("pageSize", "10");
-  const response = await fetch(url, { headers: { "X-Api-Key": env.News_Api_Key, "User-Agent": "ANIS-ONE/1.0 (news client)", "Accept": "application/json" } });
+  const response = await fetch(url, { headers: {
+    "X-Api-Key": env.News_Api_Key,
+    "User-Agent": "ANIS-ONE/1.0 (news client)",
+    "Accept": "application/json"
+  }});
   const data = await response.json();
   if (!response.ok || data.status === "error") throw new Error(data.message || `News provider failed (${response.status})`);
   return {
+    query: searchQuery,
     totalResults: data.totalResults || 0,
     articles: (data.articles || []).map(item => ({
-      title: item.title || "",
-      description: item.description || "",
-      url: item.url || "",
-      source: item.source?.name || "",
-      publishedAt: item.publishedAt || ""
+      title: item.title || "", description: item.description || "", url: item.url || "",
+      source: item.source?.name || "", publishedAt: item.publishedAt || ""
     }))
   };
 }
