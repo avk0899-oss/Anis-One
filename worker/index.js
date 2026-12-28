@@ -148,6 +148,17 @@ export default {
       if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)" }, 413);
 
       if (action === "chat") {
+        // Route current-news questions through live web search before drafting the answer.
+        const newsIntent = /\\b(latest|breaking|news|headlines|today|current affairs|aaj|aj|khabar|khabrain)\\b/i.test(message);
+        if (newsIntent) {
+          const live = await searchWeb(env, message, "advanced");
+          if (live.error) return json(live, 503);
+          const evidence = live.results.map((r, i) => `[${i + 1}] ${r.title}\\nURL: ${r.url}\\nEvidence: ${r.content}`).join("\\n\\n");
+          const prompt = `Answer the user's current-news question using the live search evidence below. Summarize the newest relevant developments, include dates when available, distinguish confirmed facts from uncertainty, and do not invent details. If the evidence is weak or unrelated, say so clearly. Finish with a Sources list using the exact supplied titles and URLs. User question: ${message}\\n\\nLive search evidence:\\n${evidence}`;
+          const drafted = await gemini(env, prompt);
+          if (drafted.error) return json(drafted, 503);
+          return json({ reply: drafted.reply, sources: live.results.map(({ title, url }) => ({ title, url })) });
+        }
         const result = await gemini(env, message);
         return result.error ? json(result, 503) : json(result);
       }
