@@ -1,8 +1,14 @@
 package ai.anis.one
 
 import android.os.Bundle
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,10 +30,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -53,7 +62,33 @@ fun AnisOneApp() {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var selectedPage by remember { mutableStateOf("Home") }
-    val lines = remember { mutableStateListOf<ChatLine>() }
+    val context = LocalContext.current
+    val lines = remember {
+        mutableStateListOf<ChatLine>().apply {
+            val saved = context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE).getString("chat_history", "[]")
+            try {
+                val array = JSONArray(saved)
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    add(ChatLine(item.optString("text"), item.optBoolean("user")))
+                }
+            } catch (_: Exception) { }
+        }
+    }
+    LaunchedEffect(lines.size) {
+        val array = JSONArray()
+        lines.takeLast(300).forEach { line ->
+            array.put(JSONObject().put("text", line.text).put("user", line.fromUser))
+        }
+        context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE)
+            .edit().putString("chat_history", array.toString()).apply()
+    }
+    val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) input = spoken
+        }
+    }
     val scope = rememberCoroutineScope()
 
     fun sendMessage(text: String) {
@@ -112,7 +147,18 @@ fun AnisOneApp() {
                                     enabled = !busy, maxLines = 4,
                                     decorationBox = { inner -> if (input.isEmpty()) Text("Message ANIS ONE...", color = Muted, fontSize = 14.sp); inner() }
                                 )
-                                Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(4.dp))
+                                IconButton(onClick = {
+                                    val voiceIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to ANIS ONE")
+                                    }
+                                    try { speechLauncher.launch(voiceIntent) } catch (_: Exception) { }
+                                }) {
+                                    Icon(Icons.Default.Mic, contentDescription = "Voice input", tint = BrandRed)
+                                }
+                                Spacer(Modifier.width(4.dp))
                                 IconButton(
                                     onClick = { sendMessage(input) },
                                     enabled = input.isNotBlank() && !busy,
@@ -154,7 +200,9 @@ fun AnisOneApp() {
                     "Profile" -> ProfilePage()
                     "Search" -> ToolQueryPage("Web Search", "search", "Search the web for current information and source links.")
                     "Deep Research" -> ToolQueryPage("Deep Research", "research", "Create a structured report using web sources and citations.")
-                    "Files" -> InfoPage("File Library", "A workspace for asking questions about your documents and notes.", listOf("PDF documents", "Word documents", "Images and notes", "Document summaries"), "File processing later")
+                    "Files" -> FileLibraryPage(onUseText = { content ->
+                        sendMessage("Please analyze this document and answer based on its contents:\n\n$content")
+                    })
                     "Voice" -> InfoPage("Voice Assistant", "Speak naturally with ANIS ONE and listen to answers.", listOf("Voice input", "Speech to text", "Read answers aloud"), "Voice services later")
                     "Images" -> InfoPage("AI Image Studio", "Turn your ideas into original images with a text prompt.", listOf("Text to image", "Prompt helper", "Image gallery"), "Image generation later")
                     "Admin" -> InfoPage("Admin Dashboard", "A management workspace for app operations.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"), "Secure admin setup later")
@@ -500,5 +548,55 @@ private fun ToolQueryPage(title: String, action: String, description: String) {
             }
         }
         Text("Requires Gemini_Api_key and Tavily_Api_Key secret in Cloudflare Worker.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
+    }
+}
+
+
+@Composable
+private fun FileLibraryPage(onUseText: (String) -> Unit) {
+    val context = LocalContext.current
+    var fileName by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Choose a TXT, CSV, JSON or Markdown file to analyze it with ANIS ONE.") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected document"
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                if (mime.startsWith("text/") || mime in listOf("application/json", "text/csv", "application/xml")) {
+                    preview = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }?.take(20000).orEmpty()
+                    message = if (preview.isBlank()) "The selected file is empty or could not be read." else "File ready. Review the preview, then send it to ANIS ONE."
+                } else {
+                    preview = ""
+                    message = "This file type ($mime) is not supported yet. Text, CSV, JSON and Markdown files are supported in this version. PDF and Word extraction still need to be added."
+                }
+            } catch (e: Exception) {
+                preview = ""
+                message = "Could not read this file: " + (e.message ?: "unknown error")
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        SectionHeading("DOCUMENT TOOLS", "File Library")
+        Text("Select a text document and ask ANIS ONE to summarize, explain or analyze it.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = { picker.launch(arrayOf("text/*", "application/json", "application/xml")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+            Icon(Icons.Default.UploadFile, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Choose a document")
+        }
+        if (fileName.isNotBlank()) Text(fileName, modifier = Modifier.padding(top = 14.dp), fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(message, modifier = Modifier.padding(top = 10.dp), color = Muted, fontSize = 12.sp)
+        if (preview.isNotBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Surface(color = Soft, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(preview.take(5000), Modifier.padding(14.dp), color = Ink, fontSize = 12.sp, lineHeight = 18.sp)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = { onUseText(preview) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+                Text("Analyze with ANIS ONE")
+            }
+            Text("The first 20,000 characters are sent to the AI service. Avoid selecting confidential documents.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }
