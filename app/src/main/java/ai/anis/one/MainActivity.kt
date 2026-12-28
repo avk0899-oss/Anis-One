@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -123,6 +125,7 @@ fun AnisOneApp() {
         }
     }
 
+    CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = 1.0f)) {
     MaterialTheme(colorScheme = lightColorScheme(primary = BrandRed, background = Color.White, surface = Color.White, onSurface = Ink)) {
         Scaffold(
             topBar = {
@@ -235,6 +238,7 @@ fun AnisOneApp() {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -317,7 +321,7 @@ private fun HomePage(onSelect: (String) -> Unit) {
             }
         }
         BannerAd()
-        Text("Demo preview • Online services will be connected in the next phase.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 16.dp))
+        Text("One Intelligence. Infinite Possibilities.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 16.dp))
     }
 }
 
