@@ -182,8 +182,25 @@ export default {
         return result.error ? json(result, 503) : json(result);
       }
       if (action === "news") {
-        const result = await newsSearch(env, message);
-        return result.error ? json(result, 503) : json(result);
+        // Use Tavily's live news index for current headlines; NewsAPI's
+        // language/query filters can return empty results for Roman Urdu prompts.
+        const hasPakistan = /pakistan|pakistani/i.test(message);
+        const topic = message.replace(/\\b(aj|aaj|kia|kya|ha|hai|hain|latest|recent|news|today|headlines|show|me|the|top|give|find|what|is|happening|in|please)\\b/gi, " ").replace(/\\s+/g, " ").trim();
+        const query = topic.length >= 3
+          ? `${topic} latest news today`
+          : (hasPakistan ? "Pakistan latest news today" : `${message} latest news today`);
+        const live = await searchWeb(env, query, "advanced", "news");
+        if (live.error) return json(live, 503);
+        if (!live.results?.length) {
+          return json({ reply: "No current articles were found for that topic. Try a broader topic such as Pakistan, world, technology, or sports.", sources: [] });
+        }
+        const evidence = live.results.map((item, i) => `[${i + 1}] ${item.title}\\nURL: ${item.url}\\n${item.content}`).join("\\n\\n");
+        const drafted = await gemini(env, `Summarize these current news search results in clear, concise language. Start with the latest developments, include dates when available, do not invent facts, and cite only the supplied sources. User request: ${message}\\n\\nSearch results:\\n${evidence}`);
+        if (drafted.error) return json(drafted, 503);
+        return json({
+          reply: drafted.reply,
+          sources: live.results.filter(item => /^https?:\\/\\//i.test(item.url)).map(({ title, url }) => ({ title, url }))
+        });
       }
       if (action === "research") {
         const research = await searchWeb(env, message, "advanced");
