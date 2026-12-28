@@ -43,6 +43,20 @@ async function openai(env, prompt) {
   return { reply };
 }
 
+async function generateImage(env, prompt) {
+  const key = env.Openai_Api_Key || env.Open_Api_Key;
+  if (!key) return { error: "OpenAI API secret is not configured" };
+  const upstream = await fetch("https://api.openai.com/v1/images/generations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+    body: JSON.stringify({ model: "gpt-image-1", prompt, size: "1024x1024", quality: "medium" })
+  });
+  const data = await upstream.json();
+  if (!upstream.ok) throw new Error(data.error?.message || "Image generation failed (" + upstream.status + ")");
+  const image = data.data?.[0]?.b64_json;
+  if (!image) throw new Error("Image provider returned no image data");
+  return { imageBase64: image, revisedPrompt: data.data?.[0]?.revised_prompt || prompt };
+}
 async function searchWeb(env, query, depth = "basic") {
   if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
   const response = await fetch("https://api.tavily.com/search", {
@@ -97,6 +111,7 @@ export default {
         webSearch: Boolean(env.Tavily_Api_Key),
         deepResearch: Boolean((env.Gemini_Api_key || env.Gemini_Api_Key) && env.Tavily_Api_Key),
         openai: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
+        images: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
         news: Boolean(env.News_Api_Key)
       }
     });
@@ -110,6 +125,10 @@ export default {
 
       if (action === "chat") {
         const result = await gemini(env, message);
+        return result.error ? json(result, 503) : json(result);
+      }
+      if (action === "image") {
+        const result = await generateImage(env, message);
         return result.error ? json(result, 503) : json(result);
       }
       if (action === "openai") {
@@ -133,7 +152,7 @@ export default {
         if (drafted.error) return json(drafted, 503);
         return json({ reply: drafted.reply, sources: research.results.map(({ title, url }) => ({ title, url })) });
       }
-      return json({ error: "Unknown action. Use chat, openai, search, news, or research." }, 400);
+      return json({ error: "Unknown action. Use chat, openai, image, search, news, or research." }, 400);
     } catch (error) {
       return json({ error: error?.message || "Unexpected Worker error" }, 500);
     }
