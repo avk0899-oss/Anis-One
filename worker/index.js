@@ -6,6 +6,7 @@ const cors = {
 const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" }
 });
+
 async function gemini(env, prompt) {
   if (!env.Gemini_Api_key) return { error: "Gemini_Api_key secret is not configured" };
   const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
@@ -22,6 +23,26 @@ async function gemini(env, prompt) {
   if (!reply) throw new Error("Gemini returned an empty response");
   return { reply };
 }
+
+async function openai(env, prompt) {
+  if (!env.Openai_Api_Key) return { error: "Openai_Api_Key secret is not configured" };
+  const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.Openai_Api_Key}` },
+    body: JSON.stringify({
+      model: "gpt-4o-mini",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.5,
+      max_tokens: 3000
+    })
+  });
+  const data = await upstream.json();
+  if (!upstream.ok) throw new Error(data.error?.message || `OpenAI request failed (${upstream.status})`);
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error("OpenAI returned an empty response");
+  return { reply };
+}
+
 async function searchWeb(env, query, depth = "basic") {
   if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
   const response = await fetch("https://api.tavily.com/search", {
@@ -43,6 +64,29 @@ async function searchWeb(env, query, depth = "basic") {
     }))
   };
 }
+
+async function newsSearch(env, query) {
+  if (!env.News_Api_Key) return { error: "News_Api_Key secret is not configured" };
+  const url = new URL("https://newsapi.org/v2/everything");
+  url.searchParams.set("q", query);
+  url.searchParams.set("language", "en");
+  url.searchParams.set("sortBy", "publishedAt");
+  url.searchParams.set("pageSize", "10");
+  const response = await fetch(url, { headers: { "X-Api-Key": env.News_Api_Key } });
+  const data = await response.json();
+  if (!response.ok || data.status === "error") throw new Error(data.message || `News provider failed (${response.status})`);
+  return {
+    totalResults: data.totalResults || 0,
+    articles: (data.articles || []).map(item => ({
+      title: item.title || "",
+      description: item.description || "",
+      url: item.url || "",
+      source: item.source?.name || "",
+      publishedAt: item.publishedAt || ""
+    }))
+  };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -51,7 +95,9 @@ export default {
       capabilities: {
         chat: Boolean(env.Gemini_Api_key),
         webSearch: Boolean(env.Tavily_Api_Key),
-        deepResearch: Boolean(env.Gemini_Api_key && env.Tavily_Api_Key)
+        deepResearch: Boolean(env.Gemini_Api_key && env.Tavily_Api_Key),
+        openai: Boolean(env.Openai_Api_Key),
+        news: Boolean(env.News_Api_Key)
       }
     });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -61,12 +107,21 @@ export default {
       const action = String(body.action || "chat").toLowerCase();
       if (!message) return json({ error: "Message is required" }, 400);
       if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)" }, 413);
+
       if (action === "chat") {
         const result = await gemini(env, message);
         return result.error ? json(result, 503) : json(result);
       }
+      if (action === "openai") {
+        const result = await openai(env, message);
+        return result.error ? json(result, 503) : json(result);
+      }
       if (action === "search") {
         const result = await searchWeb(env, message, "basic");
+        return result.error ? json(result, 503) : json(result);
+      }
+      if (action === "news") {
+        const result = await newsSearch(env, message);
         return result.error ? json(result, 503) : json(result);
       }
       if (action === "research") {
@@ -78,7 +133,7 @@ export default {
         if (drafted.error) return json(drafted, 503);
         return json({ reply: drafted.reply, sources: research.results.map(({ title, url }) => ({ title, url })) });
       }
-      return json({ error: "Unknown action. Use chat, search, or research." }, 400);
+      return json({ error: "Unknown action. Use chat, openai, search, news, or research." }, 400);
     } catch (error) {
       return json({ error: error?.message || "Unexpected Worker error" }, 500);
     }
