@@ -137,7 +137,7 @@ fun AnisOneApp() {
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text("ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
-                                Text("One Intelligence. Infinite Possibilities.", fontSize = 9.sp, color = Muted)
+                                Text("One Intelligence. Infinite Possibilities.", fontSize = 10.sp, color = Muted, maxLines = 1)
                             }
                         }
                     },
@@ -244,19 +244,28 @@ fun AnisOneApp() {
 
 @Composable
 private fun AnisLogo(size: Int) {
+    // Red app tile with a clean, white six-loop AI knot mark.
     Canvas(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28f).dp)).background(BrandRed)) {
-        val centerPoint = Offset(this.size.width / 2f, this.size.height / 2f)
-        val orbit = this.size.minDimension * 0.235f
-        val dot = this.size.minDimension * 0.105f
-        val points = (0 until 6).map { i ->
-            val angle = (i * 60.0 - 90.0) * PI / 180.0
-            Offset(centerPoint.x + cos(angle).toFloat() * orbit, centerPoint.y + sin(angle).toFloat() * orbit)
+        val side = this.size.minDimension
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val loopRadius = side * 0.205f
+        val orbit = side * 0.145f
+        val stroke = side * 0.075f
+        for (i in 0 until 6) {
+            val angle = i * 60f - 90f
+            val radians = angle * PI / 180.0
+            val cx = center.x + cos(radians).toFloat() * orbit
+            val cy = center.y + sin(radians).toFloat() * orbit
+            drawArc(
+                color = Color.White,
+                startAngle = angle + 35f,
+                sweepAngle = 290f,
+                useCenter = false,
+                topLeft = Offset(cx - loopRadius, cy - loopRadius),
+                size = androidx.compose.ui.geometry.Size(loopRadius * 2f, loopRadius * 2f),
+                style = Stroke(width = stroke, cap = StrokeCap.Round)
+            )
         }
-        for (i in points.indices) {
-            drawLine(Color.White, points[i], points[(i + 1) % points.size], strokeWidth = dot * 1.05f, cap = StrokeCap.Round)
-        }
-        points.forEach { drawCircle(Color.White, radius = dot * 0.78f, center = it) }
-        drawCircle(BrandRed, radius = dot * 0.55f, center = centerPoint)
     }
 }
 
@@ -671,7 +680,7 @@ private fun InfoPage(title: String, description: String, items: List<String>, st
         }
         Spacer(Modifier.height(16.dp))
         Surface(color = Color(0xFFFFF1F3), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-            Text("DEMO PREVIEW  •  $status", Modifier.padding(13.dp), color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("DEMO PREVIEW  •  $status", Modifier.padding(13.dp), color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
