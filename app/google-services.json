@@ -1,0 +1,28 @@
+{
+  "project_info": {
+    "project_number": "596922327187",
+    "project_id": "anis-one-6e656",
+    "storage_bucket": "anis-one-6e656.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:596922327187:android:a2d80ce13490f60e3bed66",
+        "android_client_info": {
+          "package_name": "ai.anis.one"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "AIzaSyDfDr2VUbzgxZB2BJwxsIPDlgMs9Fny6x8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
