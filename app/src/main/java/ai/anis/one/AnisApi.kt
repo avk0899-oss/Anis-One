@@ -29,14 +29,16 @@ object AnisApi {
     suspend fun latestNews(query: String): String = format(news(query))
 
     private fun format(result: AnisResult): String = buildString {
-        append(result.text)
+        if (result.text.isNotBlank()) append(result.text)
         if (result.sources.isNotEmpty()) {
-            append("\n\nSources:")
+            if (isNotEmpty()) append("\n\n")
+            append("Sources and articles:")
             result.sources.forEachIndexed { index, source ->
-                append("\n").append(index + 1).append(". ").append(source.first)
+                append("\n\n").append(index + 1).append(". ").append(source.first)
                 append("\n").append(source.second)
             }
         }
+        if (isEmpty()) append("The service returned no readable results. Please try a different query.")
     }
 
     private suspend fun request(action: String, message: String): AnisResult = withContext(Dispatchers.IO) {
@@ -46,26 +48,31 @@ object AnisApi {
             .ifBlank { json.optString("message") }
         val sourcesValue = json.opt("sources") ?: json.opt("results") ?: json.opt("articles")
         val sources = mutableListOf<Pair<String, String>>()
-        when (sourcesValue) {
-            is JSONArray -> for (i in 0 until sourcesValue.length()) {
+        if (sourcesValue is JSONArray) {
+            for (i in 0 until sourcesValue.length()) {
                 val item = sourcesValue.opt(i)
                 val title: String
                 val url: String
+                val description: String
                 when (item) {
                     is JSONObject -> {
-                        title = item.optString("title").ifBlank { item.optString("source") }.ifBlank { "Source ${i + 1}" }
+                        title = item.optString("title").ifBlank { item.optString("source") }.ifBlank { "Result ${i + 1}" }
                         url = item.optString("url")
+                        description = item.optString("description").ifBlank { item.optString("content") }
                     }
                     is String -> {
                         title = "Source ${i + 1}"
                         url = item
+                        description = ""
                     }
                     else -> continue
                 }
-                if (url.startsWith("https://") || url.startsWith("http://")) sources.add(title to url)
+                if (url.startsWith("https://") || url.startsWith("http://")) {
+                    sources.add((if (description.isBlank()) title else "$title — $description") to url)
+                }
             }
         }
-        AnisResult(text.ifBlank { "The service responded, but did not include a readable answer. Please try again." }, sources)
+        AnisResult(text, sources)
     }
 
     private fun post(action: String, message: String, timeout: Int): JSONObject {
@@ -106,12 +113,11 @@ object AnisApi {
         try {
             return JSONObject(raw)
         } catch (_: JSONException) {
-            // Some gateways wrap JSON as a quoted JSON string. Unwrap it safely.
             val value = JSONTokener(raw).nextValue()
             if (value is String) {
                 try { return JSONObject(value) } catch (_: JSONException) { }
             }
-            throw IllegalStateException("Unexpected response from ANIS ONE server. Please update the app or try again.")
+            throw IllegalStateException("Unexpected response from ANIS ONE server. Please try again.")
         }
     }
 }
