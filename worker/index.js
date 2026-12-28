@@ -36,7 +36,7 @@ async function gemini(env, prompt) {
     .flatMap(step => step.content || [])
     .filter(item => item.type === "text" && typeof item.text === "string")
     .map(item => item.text);
-  const reply = (data.output_text || stepTexts.join("\\n")).trim();
+  const reply = (data.output_text || stepTexts.join("\n")).trim();
   if (!reply) throw new Error("Gemini Interactions API returned no text. Status: " + (data.status || "unknown"));
   return { reply };
 }
