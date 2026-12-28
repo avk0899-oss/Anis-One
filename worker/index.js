@@ -149,7 +149,7 @@ export default {
 
       if (action === "chat") {
         // Route current-news questions through live web search before drafting the answer.
-        const newsIntent = /\\b(latest|breaking|news|headlines|today|current affairs|aaj|aj|khabar|khabrain)\\b/i.test(message);
+        const newsIntent = /\b(latest|breaking|news|headlines|today|current affairs|aaj|aj|khabar|khabrain)\b/i.test(message);
         if (newsIntent) {
           const live = await searchWeb(env, message, "advanced");
           if (live.error) return json(live, 503);
