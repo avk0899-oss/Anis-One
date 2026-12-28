@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AnisOneApp() {
     var input by remember { mutableStateOf("") }
+    var selectedModel by remember { mutableStateOf("Gemini") }
     var busy by remember { mutableStateOf(false) }
     var selectedPage by remember { mutableStateOf("Home") }
     val context = LocalContext.current
@@ -108,7 +109,7 @@ fun AnisOneApp() {
     }
     val scope = rememberCoroutineScope()
 
-    fun sendMessage(text: String) {
+    fun sendMessage(text: String, model: String = selectedModel) {
         val question = text.trim()
         if (question.isEmpty() || busy) return
         lines.add(ChatLine(question, true))
@@ -117,7 +118,7 @@ fun AnisOneApp() {
         busy = true
         scope.launch {
             try {
-                lines.add(ChatLine(AnisApi.sendMessage(question), false))
+                lines.add(ChatLine(AnisApi.sendMessage(question, model), false))
             } catch (e: Exception) {
                 lines.add(ChatLine("ANIS ONE could not get a response. ${e.message ?: "Please check your internet connection and try again."}", false))
             } finally {
@@ -211,7 +212,7 @@ fun AnisOneApp() {
                 when (selectedPage) {
                     "Menu" -> MenuPage(onSelect = { selectedPage = it })
                     "Home" -> HomePage(onSelect = { selectedPage = it })
-                    "Chat" -> ChatPage(lines, busy) { sendMessage(it) }
+                    "Chat" -> ChatPage(lines, busy, selectedModel, { selectedModel = it }) { sendMessage(it) }
                     "Explore" -> ExplorePage(onSelect = { selectedPage = it })
                     "History" -> HistoryPage(lines) { selectedPage = "Chat" }
                     "Plans" -> PlansPage()
@@ -385,14 +386,24 @@ private fun MenuPage(onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String) -> Unit) {
+private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String, onModelChange: (String) -> Unit, onSuggestion: (String) -> Unit) {
     val context = LocalContext.current
     var ttsReady by remember { mutableStateOf(false) }
     val tts = remember {
         TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS }
     }
     DisposableEffect(tts) { onDispose { tts.stop(); tts.shutdown() } }
-    if (lines.isEmpty()) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text("AI model:", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.width(6.dp))
+            listOf("Gemini", "OpenAI").forEach { model ->
+                TextButton(onClick = { onModelChange(model) }, colors = ButtonDefaults.textButtonColors(contentColor = if (selectedModel == model) BrandRed else Muted)) {
+                    Text(if (selectedModel == model) "✓ $model" else model, fontWeight = if (selectedModel == model) FontWeight.Bold else FontWeight.Normal)
+                }
+            }
+        }
+        if (lines.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AnisLogo(58)
             Spacer(Modifier.height(18.dp))
@@ -429,6 +440,7 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String
                 Spacer(Modifier.height(12.dp))
             }
             if (busy) Text("ANIS ONE is thinking...", color = BrandRed, fontSize = 12.sp)
+        }
         }
     }
 }
