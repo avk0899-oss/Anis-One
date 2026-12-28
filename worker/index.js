@@ -103,7 +103,7 @@ async function newsSearch(env, query) {
   url.searchParams.set("language", "en");
   url.searchParams.set("sortBy", "publishedAt");
   url.searchParams.set("pageSize", "10");
-  const response = await fetch(url, { headers: { "X-Api-Key": env.News_Api_Key } });
+  const response = await fetch(url, { headers: { "X-Api-Key": env.News_Api_Key, "User-Agent": "ANIS-ONE/1.0 (news client)", "Accept": "application/json" } });
   const data = await response.json();
   if (!response.ok || data.status === "error") throw new Error(data.message || `News provider failed (${response.status})`);
   return {
