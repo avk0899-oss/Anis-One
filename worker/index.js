@@ -185,7 +185,7 @@ export default {
         // Use Tavily's live news index for current headlines; NewsAPI's
         // language/query filters can return empty results for Roman Urdu prompts.
         const hasPakistan = /pakistan|pakistani/i.test(message);
-        const topic = message.replace(/\\b(aj|aaj|kia|kya|ha|hai|hain|latest|recent|news|today|headlines|show|me|the|top|give|find|what|is|happening|in|please)\\b/gi, " ").replace(/\\s+/g, " ").trim();
+        const topic = message.replace(/\b(aj|aaj|kia|kya|ha|hai|hain|latest|recent|news|today|headlines|show|me|the|top|give|find|what|is|happening|in|please)\b/gi, " ").replace(/\s+/g, " ").trim();
         const query = topic.length >= 3
           ? `${topic} latest news today`
           : (hasPakistan ? "Pakistan latest news today" : `${message} latest news today`);
@@ -199,7 +199,7 @@ export default {
         if (drafted.error) return json(drafted, 503);
         return json({
           reply: drafted.reply,
-          sources: live.results.filter(item => /^https?:\\/\\//i.test(item.url)).map(({ title, url }) => ({ title, url }))
+          sources: live.results.filter(item => item.url && (item.url.startsWith("https://") || item.url.startsWith("http://"))).map(({ title, url }) => ({ title, url }))
         });
       }
       if (action === "research") {
