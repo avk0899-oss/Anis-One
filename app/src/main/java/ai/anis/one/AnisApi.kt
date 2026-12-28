@@ -15,6 +15,24 @@ object AnisApi {
     suspend fun webSearch(query: String): AnisResult = request("search", query)
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
     suspend fun news(query: String): AnisResult = request("news", query)
+    suspend fun generateImage(prompt: String): String = withContext(Dispatchers.IO) {
+        val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 20000
+            connection.readTimeout = 120000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val payload = JSONObject().put("action", "image").put("message", prompt)
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val raw = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val json = JSONObject(raw.ifBlank { "{}" })
+            if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Image service error ($code)" })
+            json.optString("imageBase64").takeIf { it.isNotBlank() } ?: throw IllegalStateException("No image returned")
+        } finally { connection.disconnect() }
+    }
+
     suspend fun search(query: String): String = format(webSearch(query))
     suspend fun research(query: String): String = format(deepResearch(query))
     suspend fun latestNews(query: String): String = format(news(query))
