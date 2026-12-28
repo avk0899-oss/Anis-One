@@ -8,19 +8,36 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
 });
 
 async function gemini(env, prompt) {
-  if (!(env.Gemini_Api_key || env.Gemini_Api_Key)) return { error: "Gemini_Api_key secret is not configured" };
-  const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+  const key = env.Gemini_Api_key || env.Gemini_Api_Key;
+  if (!key) return { error: "Gemini_Api_key secret is not configured" };
+
+  // Google Gemini Interactions API (current REST endpoint).
+  const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": (env.Gemini_Api_key || env.Gemini_Api_Key) },
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": key,
+      "Api-Revision": "2026-05-20"
+    },
     body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.5, maxOutputTokens: 3000 }
+      model: "gemini-3.5-flash-lite",
+      input: prompt
     })
   });
+
   const data = await upstream.json();
-  if (!upstream.ok) throw new Error(data.error?.message || `Gemini request failed (${upstream.status})`);
-  const reply = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
-  if (!reply) throw new Error("Gemini returned an empty response");
+  if (!upstream.ok) {
+    throw new Error(data.error?.message || `Gemini Interactions request failed (${upstream.status})`);
+  }
+
+  // REST Interactions responses contain model text in model_output steps.
+  const stepTexts = (data.steps || [])
+    .filter(step => step.type === "model_output")
+    .flatMap(step => step.content || [])
+    .filter(item => item.type === "text" && typeof item.text === "string")
+    .map(item => item.text);
+  const reply = (data.output_text || stepTexts.join("\\n")).trim();
+  if (!reply) throw new Error("Gemini Interactions API returned no text. Status: " + (data.status || "unknown"));
   return { reply };
 }
 
