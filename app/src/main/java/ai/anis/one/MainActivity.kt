@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -125,7 +126,7 @@ fun AnisOneApp() {
         }
     }
 
-    CompositionLocalProvider(LocalDensity provides LocalDensity.current.copy(fontScale = 1.0f)) {
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.0f)) {
     MaterialTheme(colorScheme = lightColorScheme(primary = BrandRed, background = Color.White, surface = Color.White, onSurface = Ink)) {
         Scaffold(
             topBar = {
