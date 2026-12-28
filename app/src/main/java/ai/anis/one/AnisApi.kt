@@ -14,8 +14,10 @@ object AnisApi {
     suspend fun sendMessage(message: String): String = request("chat", message).text
     suspend fun webSearch(query: String): AnisResult = request("search", query)
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
+    suspend fun news(query: String): AnisResult = request("news", query)
     suspend fun search(query: String): String = format(webSearch(query))
     suspend fun research(query: String): String = format(deepResearch(query))
+    suspend fun latestNews(query: String): String = format(news(query))
 
     private fun format(result: AnisResult): String = buildString {
         append(result.text)
@@ -43,11 +45,11 @@ object AnisApi {
             val json = JSONObject(raw.ifBlank { "{}" })
             if (code !in 200..299) throw IllegalStateException(json.optString("error").ifBlank { "Server error ($code)" })
             val text = json.optString("reply").ifBlank { json.optString("answer") }
-            val sourcesJson = json.optJSONArray("sources")
+            val sourcesJson = json.optJSONArray("sources") ?: json.optJSONArray("results") ?: json.optJSONArray("articles")
             val sources = buildList {
                 if (sourcesJson != null) for (i in 0 until sourcesJson.length()) {
                     val item = sourcesJson.optJSONObject(i) ?: continue
-                    val title = item.optString("title")
+                    val title = item.optString("title").ifBlank { item.optString("source") }
                     val url = item.optString("url")
                     if (url.startsWith("https://") || url.startsWith("http://")) add(title to url)
                 }
