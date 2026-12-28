@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -219,7 +220,7 @@ fun AnisOneApp() {
                     })
                     "Voice" -> VoicePage(onStart = { selectedPage = "Chat" })
                     "Images" -> ImageStudioPage()
-                    "Admin" -> InfoPage("Admin Dashboard", "A management workspace for app operations.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"), "Secure admin setup later")
+                    "Admin" -> AdminPage()
                     "Learn" -> ModulePage("Learn", "Learn new skills with guided explanations, study plans and practice.") { sendMessage(it) }
                     "Career" -> ModulePage("Career", "Explore careers, improve your CV and prepare for interviews.") { sendMessage(it) }
                     "Health" -> ModulePage("Health", "Understand general health information and prepare better questions for qualified professionals.") { sendMessage(it) }
@@ -476,6 +477,49 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
     var userEmail by remember { mutableStateOf(auth.currentUser?.email.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
+    var cloudReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(userEmail) {
+        cloudReady = false
+        val current = auth.currentUser
+        if (userEmail.isNotBlank() && current != null) {
+            try {
+                val snapshot = db.collection("users").document(current.uid)
+                    .collection("chats").document("current").get().await()
+                val saved = snapshot.get("messages") as? List<*>
+                if (saved != null) {
+                    val restored = saved.mapNotNull { item ->
+                        val data = item as? Map<*, *> ?: return@mapNotNull null
+                        val text = data["text"] as? String ?: return@mapNotNull null
+                        ChatLine(text, data["fromUser"] as? Boolean ?: false)
+                    }
+                    if (restored.isNotEmpty()) {
+                        lines.clear()
+                        lines.addAll(restored.takeLast(300))
+                        status = "Cloud history restored automatically."
+                    }
+                }
+            } catch (e: Exception) {
+                status = "Cloud history not available yet. Check Firestore security rules."
+            }
+        }
+        cloudReady = userEmail.isNotBlank() && auth.currentUser != null
+    }
+
+    LaunchedEffect(userEmail, lines.size, cloudReady) {
+        if (cloudReady && userEmail.isNotBlank() && lines.isNotEmpty()) {
+            delay(1500)
+            val current = auth.currentUser ?: return@LaunchedEffect
+            try {
+                val messages = lines.takeLast(300).map { mapOf("text" to it.text, "fromUser" to it.fromUser) }
+                db.collection("users").document(current.uid)
+                    .collection("chats").document("current")
+                    .set(mapOf("messages" to messages, "updatedAt" to System.currentTimeMillis())).await()
+            } catch (_: Exception) {
+                status = "Automatic cloud sync failed. Check Firestore rules and internet."
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         SectionHeading("ACCOUNT", "Your Profile")
@@ -573,6 +617,38 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
             HorizontalDivider(color = Border)
         }
         Text("Cloud history is private to the signed-in account. Enable Email/Password in Firebase Authentication and create a Firestore database before using sync.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun AdminPage() {
+    val auth = remember { FirebaseAuth.getInstance() }
+    var isAdmin by remember { mutableStateOf<Boolean?>(null) }
+    var message by remember { mutableStateOf("Checking secure administrator access...") }
+    LaunchedEffect(auth.currentUser?.uid) {
+        val user = auth.currentUser
+        if (user == null) {
+            isAdmin = false
+            message = "Sign in with an authorized administrator account."
+        } else {
+            try {
+                val token = user.getIdToken(true).await()
+                isAdmin = token.claims["admin"] == true
+                message = if (isAdmin == true) "Administrator access verified." else "Access denied. This account has no server-assigned admin role."
+            } catch (e: Exception) {
+                isAdmin = false
+                message = "Could not verify administrator role. Please try again."
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        SectionHeading("RESTRICTED AREA", "Admin Dashboard")
+        Text(message, color = if (isAdmin == true) Color(0xFF188038) else BrandRed, fontSize = 13.sp, lineHeight = 20.sp)
+        if (isAdmin == true) {
+            Text("Administrator identity confirmed. Sensitive user data and account actions must remain on authenticated server-side admin endpoints.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp))
+        } else {
+            Text("Admin access stays locked until a trusted backend assigns the Firebase custom claim admin = true. Never put an admin password or secret inside this app.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 16.dp))
+        }
     }
 }
 
