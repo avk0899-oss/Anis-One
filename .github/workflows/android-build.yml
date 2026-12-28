@@ -17,6 +17,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      # Keep the same debug signing certificate across GitHub-hosted runners.
+      # Android requires an identical signing certificate for in-place APK updates.
+      - name: Restore persistent debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: anis-one-debug-signing-v1
       - name: Build APK and AAB
         run: gradle assembleDebug bundleRelease
       - uses: actions/upload-artifact@v4
