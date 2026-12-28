@@ -542,7 +542,7 @@ private fun ToolQueryPage(title: String, action: String, description: String) {
                     result = ""
                     scope.launch {
                         try {
-                            result = if (action == "research") AnisApi.research(prompt) else AnisApi.search(prompt)
+                            result = when (action) { "research" -> AnisApi.research(prompt); "news" -> AnisApi.latestNews(prompt); else -> AnisApi.search(prompt) }
                         } catch (e: Exception) {
                             result = e.message ?: "Service is not available yet."
                         } finally {
