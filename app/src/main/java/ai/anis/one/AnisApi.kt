@@ -14,6 +14,27 @@ data class AnisResult(val text: String, val sources: List<Pair<String, String>> 
 object AnisApi {
     private const val WORKER_URL = "https://anis-one-api.avk0899.workers.dev"
 
+    suspend fun checkConnection(): String = withContext(Dispatchers.IO) {
+        val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 12000
+            connection.readTimeout = 12000
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("API server returned HTTP $code")
+            val json = parseObject(raw)
+            if (json.optString("status") != "online") throw IllegalStateException("API server did not report online status")
+            val caps = json.optJSONObject("capabilities")
+            val available = listOf("chat", "webSearch", "deepResearch", "openai", "images", "news")
+                .filter { caps?.optBoolean(it, false) == true }
+            "Server online. Configured services: " + if (available.isEmpty()) "none" else available.joinToString(", ")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun sendMessage(message: String): String = request("chat", message).text
     suspend fun webSearch(query: String): AnisResult = request("search", query)
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
