@@ -3,6 +3,7 @@ package ai.anis.one
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,22 +14,29 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 private val BrandRed = Color(0xFFE31837)
 private val Ink = Color(0xFF202124)
+private val Muted = Color(0xFF777777)
 private val Soft = Color(0xFFF7F7F8)
+private val Border = Color(0xFFECECEF)
 
 data class ChatLine(val text: String, val fromUser: Boolean)
 
@@ -48,21 +56,20 @@ fun AnisOneApp() {
     val lines = remember { mutableStateListOf<ChatLine>() }
     val scope = rememberCoroutineScope()
 
-    fun sendMessage(questionText: String) {
-        val question = questionText.trim()
-        if (question.isNotEmpty() && !busy) {
-            lines.add(ChatLine(question, true))
-            input = ""
-            selectedPage = "Chat"
-            busy = true
-            scope.launch {
-                try {
-                    lines.add(ChatLine(AnisApi.sendMessage(question), false))
-                } catch (e: Exception) {
-                    lines.add(ChatLine("Connection error: ${e.message ?: "Please try again."}", false))
-                } finally {
-                    busy = false
-                }
+    fun sendMessage(text: String) {
+        val question = text.trim()
+        if (question.isEmpty() || busy) return
+        lines.add(ChatLine(question, true))
+        input = ""
+        selectedPage = "Chat"
+        busy = true
+        scope.launch {
+            try {
+                lines.add(ChatLine(AnisApi.sendMessage(question), false))
+            } catch (e: Exception) {
+                lines.add(ChatLine("Demo connection is not ready yet. API setup will be tested later. Details: ${e.message ?: "Connection unavailable"}", false))
+            } finally {
+                busy = false
             }
         }
     }
@@ -73,19 +80,17 @@ fun AnisOneApp() {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).background(BrandRed, CircleShape), contentAlignment = Alignment.Center) {
-                                Text("A", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 21.sp)
-                            }
+                            AnisLogo(38)
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text("ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                                Text("One Intelligence. Infinite Possibilities.", fontSize = 10.sp, color = Color.Gray)
+                                Text("ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
+                                Text("One Intelligence. Infinite Possibilities.", fontSize = 9.sp, color = Muted)
                             }
                         }
                     },
                     navigationIcon = {
                         IconButton(onClick = { selectedPage = if (selectedPage == "Menu") "Home" else "Menu" }) {
-                            Icon(if (selectedPage == "Menu") Icons.Default.ArrowBack else Icons.Default.Menu, contentDescription = "Menu")
+                            Icon(if (selectedPage == "Menu") Icons.Default.Close else Icons.Default.Menu, contentDescription = "Menu", tint = Ink)
                         }
                     },
                     actions = {
@@ -97,19 +102,41 @@ fun AnisOneApp() {
                 )
             },
             bottomBar = {
-                if (selectedPage == "Chat") {
-                    Surface(shadowElevation = 8.dp, color = Color.White) {
-                        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(
-                                value = input, onValueChange = { input = it },
-                                modifier = Modifier.weight(1f).background(Soft, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
-                                enabled = !busy, maxLines = 5,
-                                decorationBox = { inner -> if (input.isEmpty()) Text("Message ANIS ONE...", color = Color.Gray); inner() }
+                Column {
+                    if (selectedPage == "Chat") {
+                        Surface(shadowElevation = 5.dp, color = Color.White) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BasicTextField(
+                                    value = input, onValueChange = { input = it },
+                                    modifier = Modifier.weight(1f).background(Soft, RoundedCornerShape(25.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                                    enabled = !busy, maxLines = 4,
+                                    decorationBox = { inner -> if (input.isEmpty()) Text("Message ANIS ONE...", color = Muted, fontSize = 14.sp); inner() }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(
+                                    onClick = { sendMessage(input) },
+                                    enabled = input.isNotBlank() && !busy,
+                                    modifier = Modifier.size(46.dp).background(if (input.isNotBlank() && !busy) BrandRed else Color.LightGray, CircleShape)
+                                ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White) }
+                            }
+                        }
+                    }
+                    NavigationBar(containerColor = Color.White, tonalElevation = 8.dp) {
+                        val tabs = listOf(
+                            Triple("Home", Icons.Default.Home, "Home"),
+                            Triple("Chat", Icons.Default.ChatBubbleOutline, "Chat"),
+                            Triple("Explore", Icons.Default.Explore, "Explore"),
+                            Triple("History", Icons.Default.History, "History"),
+                            Triple("Profile", Icons.Default.PersonOutline, "Profile")
+                        )
+                        tabs.forEach { (label, icon, page) ->
+                            NavigationBarItem(
+                                selected = selectedPage == page || (page == "Explore" && selectedPage !in listOf("Home", "Chat", "History", "Profile", "Menu")),
+                                onClick = { selectedPage = page },
+                                icon = { Icon(icon, contentDescription = label) },
+                                label = { Text(label, fontSize = 10.sp) },
+                                colors = NavigationBarItemDefaults.colors(selectedIconColor = BrandRed, selectedTextColor = BrandRed, indicatorColor = Color(0xFFFFE9ED))
                             )
-                            Spacer(Modifier.width(8.dp))
-                            IconButton(onClick = { sendMessage(input) }, enabled = input.isNotBlank() && !busy,
-                                modifier = Modifier.size(48.dp).background(if (input.isNotBlank() && !busy) BrandRed else Color.LightGray, CircleShape)
-                            ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = Color.White) }
                         }
                     }
                 }
@@ -120,86 +147,160 @@ fun AnisOneApp() {
                 when (selectedPage) {
                     "Menu" -> MenuPage(onSelect = { selectedPage = it })
                     "Home" -> HomePage(onSelect = { selectedPage = it })
-                    "Chat" -> ChatPage(lines = lines, busy = busy, onSuggestion = { sendMessage(it) })
-                    "History" -> HistoryPage(lines = lines, onOpen = { selectedPage = "Chat" })
+                    "Chat" -> ChatPage(lines, busy) { sendMessage(it) }
+                    "Explore" -> ExplorePage(onSelect = { selectedPage = it })
+                    "History" -> HistoryPage(lines) { selectedPage = "Chat" }
                     "Plans" -> PlansPage()
-                    "Profile" -> InfoPage("Your Profile", "Account sign-in, profile details and preferences will be connected in the account setup phase.", listOf("Create account", "Sign in", "Language settings", "Privacy and security"))
-                    "Search" -> InfoPage("Web Search", "Search the live internet and review useful sources. Search provider integration is pending.", listOf("Live web results — coming soon", "Source links and citations", "Recent information"))
-                    "Deep Research" -> InfoPage("Deep Research", "Multi-step research with source checking, summaries and a final report. Research API integration is pending.", listOf("Research question", "Multiple sources", "Evidence-based report", "Export report"))
-                    "Files" -> InfoPage("File Upload", "Upload and ask questions about documents. File picker and document processing are not connected yet.", listOf("PDF documents", "Word documents", "Images and notes", "Ask questions about files"))
-                    "Voice" -> InfoPage("Voice Assistant", "Voice input and spoken AI replies will be added in the voice integration phase.", listOf("Talk to ANIS ONE", "Speech to text", "Read answers aloud"))
-                    "Images" -> InfoPage("AI Images", "Create images from text prompts. Image generation provider is not connected yet.", listOf("Text to image", "Image prompt ideas", "Generated image gallery"))
-                    "Admin" -> InfoPage("Admin Dashboard", "Admin tools are planned. Secure administrator authentication and server-side access controls are required.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"))
-                    else -> InfoPage(selectedPage, "This ANIS ONE module is part of the product roadmap.", listOf("AI assistance", "Guides and learning", "Personalized tools"))
+                    "Profile" -> ProfilePage()
+                    "Search" -> InfoPage("Web Search", "Search the live internet and explore current information with source links.", listOf("Live web results", "Source links and citations", "Recent information"), "API connection later")
+                    "Deep Research" -> InfoPage("Deep Research", "A guided research workspace for detailed questions and structured reports.", listOf("Research question", "Multiple sources", "Evidence summary", "Final report"), "Research service later")
+                    "Files" -> InfoPage("File Library", "A workspace for asking questions about your documents and notes.", listOf("PDF documents", "Word documents", "Images and notes", "Document summaries"), "File processing later")
+                    "Voice" -> InfoPage("Voice Assistant", "Speak naturally with ANIS ONE and listen to answers.", listOf("Voice input", "Speech to text", "Read answers aloud"), "Voice services later")
+                    "Images" -> InfoPage("AI Image Studio", "Turn your ideas into original images with a text prompt.", listOf("Text to image", "Prompt helper", "Image gallery"), "Image generation later")
+                    "Admin" -> InfoPage("Admin Dashboard", "A management workspace for app operations.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"), "Secure admin setup later")
+                    "Learn" -> ModulePage("Learn", "Learn new skills with guided explanations, study plans and practice.")
+                    "Career" -> ModulePage("Career", "Explore careers, improve your CV and prepare for interviews.")
+                    "Health" -> ModulePage("Health", "Understand general health information and prepare better questions for qualified professionals.")
+                    "Finance" -> ModulePage("Finance", "Learn about budgeting, saving and financial concepts.")
+                    "Connect" -> ModulePage("Connect", "Communicate, collaborate and organize your ideas.")
+                    "Business" -> ModulePage("Business", "Plan projects, explore markets and develop business ideas.")
+                    "Life" -> ModulePage("Life", "Organize goals, routines and everyday decisions.")
+                    "Humanity" -> ModulePage("Humanity", "Explore ideas that support people, communities and a better future.")
+                    "Future" -> ModulePage("Future", "Explore science, technology and emerging possibilities.")
+                    else -> HomePage(onSelect = { selectedPage = it })
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnisLogo(size: Int) {
+    Canvas(Modifier.size(size.dp).clip(RoundedCornerShape((size * 0.28f).dp)).background(BrandRed)) {
+        val centerPoint = Offset(this.size.width / 2f, this.size.height / 2f)
+        val orbit = this.size.minDimension * 0.235f
+        val dot = this.size.minDimension * 0.105f
+        val points = (0 until 6).map { i ->
+            val angle = (i * 60.0 - 90.0) * PI / 180.0
+            Offset(centerPoint.x + cos(angle).toFloat() * orbit, centerPoint.y + sin(angle).toFloat() * orbit)
+        }
+        for (i in points.indices) {
+            drawLine(Color.White, points[i], points[(i + 1) % points.size], strokeWidth = dot * 1.05f, cap = StrokeCap.Round)
+        }
+        points.forEach { drawCircle(Color.White, radius = dot * 0.78f, center = it) }
+        drawCircle(BrandRed, radius = dot * 0.55f, center = centerPoint)
     }
 }
 
 @Composable
 private fun HomePage(onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(12.dp))
-        Box(Modifier.size(64.dp).background(BrandRed, CircleShape), contentAlignment = Alignment.Center) {
-            Text("A", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Welcome to ANIS ONE", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text("One Intelligence. Infinite Possibilities.", color = Color.Gray)
-        Spacer(Modifier.height(22.dp))
-        Text("What would you like to do?", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        val features = listOf(
-            "AI Chat" to "Chat", "Web Search" to "Search",
-            "Deep Research" to "Deep Research", "Upload Files" to "Files",
-            "AI Images" to "Images", "Voice Assistant" to "Voice",
-            "Chat History" to "History", "Plans & Pricing" to "Plans"
-        )
-        features.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { item ->
-                    FeatureTile(item.first, Modifier.weight(1f)) { onSelect(item.second) }
+        Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFFFFF1F3), modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("YOUR AI COMPANION", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text("One app. Many possibilities.", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 27.sp)
+                    Text("Think, learn, create and move forward.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Button(onClick = { onSelect("Chat") }, colors = ButtonDefaults.buttonColors(containerColor = BrandRed), shape = RoundedCornerShape(12.dp)) {
+                        Text("Start chatting")
+                    }
                 }
+                Spacer(Modifier.width(8.dp))
+                AnisLogo(68)
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        SectionHeading("AI TOOLS", "Explore what you can do")
+        val tools = listOf(
+            Triple("Web Search", "Find information online", "Search"),
+            Triple("Deep Research", "Explore topics in depth", "Deep Research"),
+            Triple("Upload Files", "Ask about your documents", "Files"),
+            Triple("AI Images", "Create from your ideas", "Images"),
+            Triple("Voice", "Speak with your AI", "Voice"),
+            Triple("Chat History", "Return to conversations", "History")
+        )
+        tools.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { item -> ToolCard(item.first, item.second, Modifier.weight(1f)) { onSelect(item.third) } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
         }
-        Spacer(Modifier.height(14.dp))
-        Text("Explore ANIS ONE", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        SectionHeading("SPECIAL SPACES", "Support for every part of life")
         val modules = listOf("Learn", "Career", "Health", "Finance", "Connect", "Business", "Life", "Humanity", "Future")
         modules.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { name -> OutlinedButton(onClick = { onSelect(name) }, modifier = Modifier.weight(1f)) { Text(name, fontSize = 11.sp) } }
+                row.forEach { name ->
+                    Surface(Modifier.weight(1f).padding(vertical = 4.dp).clickable { onSelect(name) }, color = Soft, shape = RoundedCornerShape(12.dp)) {
+                        Text(name, Modifier.padding(vertical = 13.dp, horizontal = 4.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        OutlinedButton(onClick = { onSelect("Profile") }, modifier = Modifier.fillMaxWidth()) { Text("Profile & Settings") }
-        OutlinedButton(onClick = { onSelect("Admin") }, modifier = Modifier.fillMaxWidth()) { Text("Admin Dashboard") }
-        Text("Some tools are preview screens until their services are connected.", color = Color.Gray, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+        Spacer(Modifier.height(16.dp))
+        Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onSelect("Plans") }) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("ANIS ONE Plans", fontWeight = FontWeight.Bold, color = Ink)
+                    Text("Free, Premium and Pro", color = Muted, fontSize = 12.sp)
+                }
+                Text("View plans  ›", color = BrandRed, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            }
+        }
+        Text("Demo preview • Online services will be connected in the next phase.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(vertical = 16.dp))
     }
 }
 
 @Composable
-private fun FeatureTile(title: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Surface(modifier = modifier.height(82.dp).clickable { onClick() }, shape = RoundedCornerShape(16.dp), color = Soft, tonalElevation = 1.dp) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = Ink)
-            Text("Open tool  ›", color = BrandRed, fontSize = 12.sp)
+private fun SectionHeading(kicker: String, title: String) {
+    Text(kicker, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    Text(title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+}
+
+@Composable
+private fun ToolCard(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(modifier = modifier.height(104.dp).clickable { onClick() }, color = Color.White, shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border)) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.Center) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle, color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+            Spacer(Modifier.height(5.dp))
+            Text("Explore  ›", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ExplorePage(onSelect: (String) -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        SectionHeading("DISCOVER", "Explore ANIS ONE")
+        val pages = listOf("Web Search", "Deep Research", "Files", "Voice", "Images", "Learn", "Career", "Health", "Finance", "Connect", "Business", "Life", "Humanity", "Future", "Plans", "Admin")
+        pages.forEach { page ->
+            Row(Modifier.fillMaxWidth().clickable { onSelect(when (page) { "Web Search" -> "Search"; else -> page }) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(36.dp).background(Color(0xFFFFF1F3), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                    Text(page.take(1), color = BrandRed, fontWeight = FontWeight.Bold)
+                }
+                Text(page, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Muted)
+            }
+            HorizontalDivider(color = Border)
         }
     }
 }
 
 @Composable
 private fun MenuPage(onSelect: (String) -> Unit) {
-    val pages = listOf("Home", "Chat", "Search", "Deep Research", "Files", "Voice", "Images", "History", "Plans", "Profile", "Admin")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("ANIS ONE MENU", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Spacer(Modifier.height(12.dp))
-        pages.forEach { page ->
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        SectionHeading("MENU", "Your ANIS ONE")
+        listOf("Home", "Chat", "Explore", "History", "Plans", "Profile").forEach { page ->
             TextButton(onClick = { onSelect(page) }, modifier = Modifier.fillMaxWidth()) {
-                Text(page, modifier = Modifier.fillMaxWidth(), color = Ink)
+                Text(page, Modifier.fillMaxWidth(), color = Ink)
             }
-            HorizontalDivider(color = Soft)
         }
     }
 }
@@ -208,24 +309,28 @@ private fun MenuPage(onSelect: (String) -> Unit) {
 private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String) -> Unit) {
     if (lines.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("Start a conversation", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text("Ask ANIS ONE anything.", color = Color.Gray)
+            AnisLogo(58)
             Spacer(Modifier.height(18.dp))
-            listOf("Explain a difficult topic", "Help me write something", "Research an idea").forEach { suggestion ->
-                OutlinedButton(onClick = { onSuggestion(suggestion) }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text(suggestion, color = Ink) }
+            Text("How can I help you today?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("Ask, explore or create with ANIS ONE.", color = Muted, fontSize = 13.sp)
+            Spacer(Modifier.height(22.dp))
+            listOf("Explain a difficult topic", "Help me write something", "Research a new idea").forEach { suggestion ->
+                Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onSuggestion(suggestion) }, color = Soft, shape = RoundedCornerShape(14.dp)) {
+                    Text(suggestion, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp)
+                }
             }
         }
     } else {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             lines.forEach { line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start) {
-                    Surface(color = if (line.fromUser) Color(0xFFFCE9ED) else Soft, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 320.dp)) {
-                        Text(line.text, Modifier.padding(14.dp), color = Ink, lineHeight = 22.sp)
+                    Surface(color = if (line.fromUser) Color(0xFFFFE9ED) else Soft, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 320.dp)) {
+                        Text(line.text, Modifier.padding(14.dp), color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
             }
-            if (busy) Text("ANIS ONE is thinking...", color = BrandRed, fontSize = 13.sp)
+            if (busy) Text("ANIS ONE is thinking...", color = BrandRed, fontSize = 12.sp)
         }
     }
 }
@@ -233,58 +338,105 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, onSuggestion: (String
 @Composable
 private fun HistoryPage(lines: List<ChatLine>, onOpen: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Text("Chat History", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("Current session messages: ${lines.size}", color = Color.Gray)
-        Spacer(Modifier.height(16.dp))
-        if (lines.isEmpty()) Text("No conversations yet. Start a new chat to see messages here.")
-        else {
-            Text("Current conversation", fontWeight = FontWeight.SemiBold)
-            lines.take(4).forEach { Text((if (it.fromUser) "You: " else "ANIS ONE: ") + it.text.take(90), modifier = Modifier.padding(vertical = 6.dp)) }
-            Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Open conversation") }
+        SectionHeading("YOUR ACTIVITY", "Chat History")
+        if (lines.isEmpty()) {
+            Text("Your conversations will appear here.", color = Muted)
+            Text("No chats in this demo session yet.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        } else {
+            Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen() }) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Current conversation", fontWeight = FontWeight.Bold)
+                    Text("${lines.size} messages in this session", color = Muted, fontSize = 12.sp)
+                    Text(lines.firstOrNull { it.fromUser }?.text.orEmpty().take(90), modifier = Modifier.padding(top = 8.dp))
+                    Text("Open chat  ›", color = BrandRed, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
         }
-        Text("Cloud sync and saved chat history will require database setup.", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp))
+        Text("Saved history and cloud sync will be enabled after database setup.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
 
 @Composable
 private fun PlansPage() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
-        Text("Choose your plan", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Draft pricing — payments are not active yet.", color = Color.Gray)
-        Spacer(Modifier.height(14.dp))
-        PlanCard("Free", "$0", listOf("5 AI messages per day", "Basic AI chat", "Ads supported"))
-        PlanCard("Premium", "$4.99 / month", listOf("100 AI messages per day", "No ads", "Advanced tools"))
-        PlanCard("Pro", "$9.99 / month", listOf("300 AI messages per day", "No ads", "Priority access"))
-        Text("Subscriptions will be enabled after Google Play Billing and server-side plan validation are configured.", color = Color.Gray, fontSize = 12.sp)
+        SectionHeading("SIMPLE PRICING", "Choose your plan")
+        Text("Preview pricing • Payments are not active yet.", color = Muted, fontSize = 12.sp)
+        PlanCard("Free", "$0", "5 AI messages per day", listOf("Basic AI chat", "Ads supported", "Standard access"), false)
+        PlanCard("Premium", "$4.99 / month", "100 AI messages per day", listOf("No ads", "Advanced tools", "More daily usage"), true)
+        PlanCard("Pro", "$9.99 / month", "300 AI messages per day", listOf("No ads", "Priority access", "Highest daily allowance"), false)
+        Text("Subscriptions require Google Play Billing and secure server-side plan validation.", color = Muted, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun PlanCard(name: String, price: String, details: List<String>) {
-    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp), colors = CardDefaults.cardColors(containerColor = Soft)) {
-        Column(Modifier.padding(16.dp)) {
-            Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(price, color = BrandRed, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            details.forEach { Text("• $it", modifier = Modifier.padding(top = 4.dp)) }
+private fun PlanCard(name: String, price: String, limit: String, details: List<String>, featured: Boolean) {
+    Card(Modifier.fillMaxWidth().padding(vertical = 7.dp), colors = CardDefaults.cardColors(containerColor = if (featured) Color(0xFFFFF1F3) else Soft), border = if (featured) androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFC8D1)) else null, shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(17.dp)) {
+            if (featured) Text("POPULAR", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(name, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text(price, color = BrandRed, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text(limit, color = Muted, fontSize = 12.sp)
+            details.forEach { Text("✓  $it", modifier = Modifier.padding(top = 7.dp), fontSize = 13.sp) }
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("Coming soon") }
         }
     }
 }
 
 @Composable
-private fun InfoPage(title: String, description: String, items: List<String>) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Spacer(Modifier.height(8.dp))
-        Text(description, color = Color.Gray, lineHeight = 22.sp)
-        Spacer(Modifier.height(18.dp))
-        items.forEach { item ->
-            Card(Modifier.fillMaxWidth().padding(vertical = 5.dp), colors = CardDefaults.cardColors(containerColor = Soft)) {
-                Text(item, Modifier.padding(16.dp), color = Ink)
+private fun ProfilePage() {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        SectionHeading("ACCOUNT", "Your Profile")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(58.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Person, contentDescription = null, tint = BrandRed, modifier = Modifier.size(30.dp))
+            }
+            Column(Modifier.padding(start = 14.dp)) {
+                Text("Guest User", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("Demo account", color = Muted, fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text("Status: Preview / integration pending", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(20.dp))
+        listOf("Sign in / Create account", "Language", "Notifications", "Privacy & Security", "Help & Support", "About ANIS ONE").forEach {
+            Text(it, Modifier.fillMaxWidth().padding(vertical = 14.dp), color = Ink)
+            HorizontalDivider(color = Border)
+        }
+        Text("Account features will be connected after authentication setup.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
+private fun InfoPage(title: String, description: String, items: List<String>, status: String) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        SectionHeading("ANIS ONE TOOL", title)
+        Text(description, color = Muted, lineHeight = 22.sp, fontSize = 14.sp)
+        Spacer(Modifier.height(18.dp))
+        items.forEach { item ->
+            Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), color = Soft, shape = RoundedCornerShape(14.dp)) {
+                Text(item, Modifier.padding(16.dp), color = Ink, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Surface(color = Color(0xFFFFF1F3), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("DEMO PREVIEW  •  $status", Modifier.padding(13.dp), color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ModulePage(title: String, description: String) {
+    Column(Modifier.fillMaxSize().padding(20.dp)) {
+        SectionHeading("SPECIAL SPACE", title)
+        Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
+        Spacer(Modifier.height(18.dp))
+        listOf("Ask ANIS ONE", "Explore useful guides", "Create a personal plan", "Save helpful ideas").forEach {
+            Surface(Modifier.fillMaxWidth().padding(vertical = 5.dp), color = Soft, shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(it, Modifier.weight(1f), fontSize = 13.sp)
+                    Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
+                }
+            }
+        }
+        Text("Module preview • AI tools will be connected later.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
