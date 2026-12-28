@@ -1,6 +1,12 @@
 package ai.anis.one
 
 import android.os.Bundle
+import android.graphics.BitmapFactory
+import android.util.Base64
+import java.util.zip.ZipInputStream
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -11,6 +17,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -29,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -206,7 +215,7 @@ fun AnisOneApp() {
                         sendMessage("Please analyze this document and answer based on its contents:\n\n$content")
                     })
                     "Voice" -> InfoPage("Voice Assistant", "Speak naturally with ANIS ONE and listen to answers.", listOf("Voice input", "Speech to text", "Read answers aloud"), "Voice services later")
-                    "Images" -> InfoPage("AI Image Studio", "Turn your ideas into original images with a text prompt.", listOf("Text to image", "Prompt helper", "Image gallery"), "Image generation later")
+                    "Images" -> ImageStudioPage()
                     "Admin" -> InfoPage("Admin Dashboard", "A management workspace for app operations.", listOf("User overview", "Usage and limits", "Plans and subscriptions", "Service status"), "Secure admin setup later")
                     "Learn" -> ModulePage("Learn", "Learn new skills with guided explanations, study plans and practice.")
                     "Career" -> ModulePage("Career", "Explore careers, improve your CV and prepare for interviews.")
@@ -575,6 +584,34 @@ private fun ToolQueryPage(title: String, action: String, description: String) {
 
 
 @Composable
+private fun ImageStudioPage() {
+    var prompt by remember { mutableStateOf("") }
+    var imageData by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+        SectionHeading("CREATE", "AI Image Studio")
+        Text("Describe the image you want to create. Images use your connected OpenAI key.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
+        BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().background(Soft, RoundedCornerShape(15.dp)).padding(15.dp), minLines = 3, maxLines = 6, decorationBox = { inner -> if (prompt.isEmpty()) Text("A cinematic mountain landscape at sunrise...", color = Muted); inner() })
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = { if (prompt.isNotBlank() && !busy) { busy = true; error = ""; imageData = ""; scope.launch { try { imageData = AnisApi.generateImage(prompt.trim()) } catch (e: Exception) { error = e.message ?: "Image generation failed." } finally { busy = false } } } }, enabled = prompt.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+            if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(if (busy) "Creating image..." else "Generate image")
+        }
+        if (error.isNotBlank()) Text(error, color = BrandRed, modifier = Modifier.padding(top = 12.dp), fontSize = 12.sp)
+        if (imageData.isNotBlank()) {
+            val bytes = remember(imageData) { Base64.decode(imageData, Base64.DEFAULT) }
+            val bitmap = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
+            if (bitmap != null) Image(bitmap.asImageBitmap(), contentDescription = "Generated image", modifier = Modifier.fillMaxWidth().padding(top = 16.dp), contentScale = ContentScale.Fit)
+        }
+        Text("Image generation may use paid API credits.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+@Composable
 private fun FileLibraryPage(onUseText: (String) -> Unit) {
     val context = LocalContext.current
     var fileName by remember { mutableStateOf("") }
@@ -585,13 +622,33 @@ private fun FileLibraryPage(onUseText: (String) -> Unit) {
             try {
                 fileName = uri.lastPathSegment?.substringAfterLast('/') ?: "Selected document"
                 val mime = context.contentResolver.getType(uri).orEmpty()
-                if (mime.startsWith("text/") || mime in listOf("application/json", "text/csv", "application/xml")) {
-                    preview = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }?.take(20000).orEmpty()
-                    message = if (preview.isBlank()) "The selected file is empty or could not be read." else "File ready. Review the preview, then send it to ANIS ONE."
-                } else {
-                    preview = ""
-                    message = "This file type ($mime) is not supported yet. Text, CSV, JSON and Markdown files are supported in this version. PDF and Word extraction still need to be added."
+                val stream = context.contentResolver.openInputStream(uri)
+                preview = when {
+                    mime == "application/pdf" -> {
+                        PDFBoxResourceLoader.init(context)
+                        stream?.use { input -> PDDocument.load(input).use { document -> PDFTextStripper().getText(document) } }.orEmpty().take(20000)
+                    }
+                    mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> {
+                        stream?.use { input -> ZipInputStream(input).use { zip ->
+                            var entry = zip.nextEntry
+                            var extracted = ""
+                            while (entry != null) {
+                                if (entry.name == "word/document.xml") {
+                                    val xml = zip.readBytes().toString(Charsets.UTF_8)
+                                    extracted = xml.replace(Regex("</w:p>"), " ").replace(Regex("<[^>]+>"), "")
+                                        .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                                    break
+                                }
+                                zip.closeEntry()
+                                entry = zip.nextEntry
+                            }
+                            extracted
+                        } }.orEmpty().take(20000)
+                    }
+                    mime.startsWith("text/") || mime in listOf("application/json", "application/xml") -> stream?.bufferedReader()?.use { it.readText() }?.take(20000).orEmpty()
+                    else -> ""
                 }
+                message = if (preview.isBlank()) "No readable text found. The PDF may be scanned or the file may be empty." else "File ready. Review the preview, then send it to ANIS ONE."
             } catch (e: Exception) {
                 preview = ""
                 message = "Could not read this file: " + (e.message ?: "unknown error")
@@ -602,7 +659,7 @@ private fun FileLibraryPage(onUseText: (String) -> Unit) {
         SectionHeading("DOCUMENT TOOLS", "File Library")
         Text("Select a text document and ask ANIS ONE to summarize, explain or analyze it.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = { picker.launch(arrayOf("text/*", "application/json", "application/xml")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+        Button(onClick = { picker.launch(arrayOf("text/*", "application/json", "application/xml", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
             Icon(Icons.Default.UploadFile, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Choose a document")
