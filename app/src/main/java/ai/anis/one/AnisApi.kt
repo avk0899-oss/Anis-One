@@ -35,7 +35,7 @@ object AnisApi {
         }
     }
 
-    suspend fun sendMessage(message: String): String = request("chat", message).text
+    suspend fun sendMessage(message: String, model: String = "Gemini"): String = request(if (model.equals("OpenAI", ignoreCase = true)) "openai" else "chat", message).text
     suspend fun webSearch(query: String): AnisResult = request("search", query)
     suspend fun deepResearch(query: String): AnisResult = request("research", query)
     suspend fun news(query: String): AnisResult = request("news", query)
