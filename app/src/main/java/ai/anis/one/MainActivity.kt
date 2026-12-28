@@ -450,7 +450,7 @@ private fun HistoryPage(lines: List<ChatLine>, onOpen: () -> Unit) {
                 }
             }
         }
-        Text("Saved history and cloud sync will be enabled after database setup.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
+        Text("This device keeps recent chat messages. Sign in from Profile to sync this conversation with your private cloud account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
 
@@ -728,64 +728,67 @@ private fun ModulePage(title: String, description: String, onAsk: (String) -> Un
 @Composable
 private fun ToolQueryPage(title: String, action: String, description: String) {
     var query by remember { mutableStateOf("") }
-    var result by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf<AnisResult?>(null) }
+    var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("ANIS ONE TOOL", title)
         Text(description, color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(16.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = { query = it },
+        BasicTextField(value = query, onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth().background(Soft, RoundedCornerShape(16.dp)).padding(15.dp),
-            minLines = 3,
-            maxLines = 6,
-            decorationBox = { inner ->
-                if (query.isEmpty()) Text("What would you like to find out?", color = Muted, fontSize = 14.sp)
-                inner()
-            }
-        )
+            minLines = 3, maxLines = 6,
+            decorationBox = { inner -> if (query.isEmpty()) Text("What would you like to find out?", color = Muted, fontSize = 14.sp); inner() })
         Spacer(Modifier.height(10.dp))
-        Button(
-            onClick = {
-                val prompt = query.trim()
-                if (prompt.isNotEmpty() && !busy) {
-                    busy = true
-                    result = ""
-                    scope.launch {
-                        try {
-                            result = when (action) { "research" -> AnisApi.research(prompt); "news" -> AnisApi.latestNews(prompt); else -> AnisApi.search(prompt) }
-                        } catch (e: Exception) {
-                            result = e.message ?: "Service is not available yet."
-                        } finally {
-                            busy = false
+        Button(onClick = {
+            val prompt = query.trim()
+            if (prompt.isNotEmpty() && !busy) {
+                busy = true; result = null; error = ""
+                scope.launch {
+                    try {
+                        result = when (action) {
+                            "research" -> AnisApi.deepResearch(prompt)
+                            "news" -> AnisApi.news(prompt)
+                            else -> AnisApi.webSearch(prompt)
+                        }
+                    } catch (e: Exception) { error = e.message ?: "Service is not available yet." }
+                    finally { busy = false }
+                }
+            }
+        }, enabled = query.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandRed), shape = RoundedCornerShape(12.dp)) {
+            if (busy) { CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
+            Text(if (busy) "Working..." else if (action == "research") "Start research" else "Search web")
+        }
+        if (error.isNotBlank()) Text(error, color = BrandRed, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp))
+        result?.let { data ->
+            Spacer(Modifier.height(18.dp))
+            Text("RESULT", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+            if (data.text.isNotBlank()) Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(data.text, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
+            }
+            if (data.sources.isNotEmpty()) {
+                Text("SOURCES", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                data.sources.forEachIndexed { index, source ->
+                    Surface(color = Color.White, shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source.second))) } catch (_: Exception) { }
+                        }) {
+                        Column(Modifier.padding(13.dp)) {
+                            Text("${index + 1}. ${source.first}", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(source.second, color = BrandRed, fontSize = 10.sp, maxLines = 2)
                         }
                     }
                 }
-            },
-            enabled = query.isNotBlank() && !busy,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                Spacer(Modifier.width(8.dp))
             }
-            Text(if (busy) "Working..." else if (action == "research") "Start research" else "Search web")
+            if (data.text.isBlank() && data.sources.isEmpty()) Text("No results were returned. Try another query.", color = Muted, fontSize = 12.sp)
         }
-        if (result.isNotBlank()) {
-            Spacer(Modifier.height(18.dp))
-            Text("RESULT", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
-            Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Text(result, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
-            }
-        }
-        Text("Requires Gemini_Api_key and Tavily_Api_Key secret in Cloudflare Worker.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
+        Text("Search and research need the configured Cloudflare API services.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
-
 
 @Composable
 private fun ImageStudioPage() {
@@ -820,7 +823,7 @@ private fun FileLibraryPage(onUseText: (String) -> Unit) {
     val context = LocalContext.current
     var fileName by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Choose a TXT, CSV, JSON or Markdown file to analyze it with ANIS ONE.") }
+    var message by remember { mutableStateOf("Choose a text, JSON, XML, PDF or DOCX file to analyze it with ANIS ONE.") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -861,7 +864,7 @@ private fun FileLibraryPage(onUseText: (String) -> Unit) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         SectionHeading("DOCUMENT TOOLS", "File Library")
-        Text("Select a text document and ask ANIS ONE to summarize, explain or analyze it.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
+        Text("Select a TXT, CSV, JSON, XML, PDF or DOCX document and ask ANIS ONE to summarize, explain or analyze it.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
         Spacer(Modifier.height(16.dp))
         Button(onClick = { picker.launch(arrayOf("text/*", "application/json", "application/xml", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
             Icon(Icons.Default.UploadFile, contentDescription = null)
