@@ -439,7 +439,7 @@ private fun HistoryPage(lines: List<ChatLine>, onOpen: () -> Unit) {
         SectionHeading("YOUR ACTIVITY", "Chat History")
         if (lines.isEmpty()) {
             Text("Your conversations will appear here.", color = Muted)
-            Text("No chats in this demo session yet.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("No saved conversations yet.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         } else {
             Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen() }) {
                 Column(Modifier.padding(16.dp)) {
@@ -493,6 +493,8 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var cloudReady by remember { mutableStateOf(false) }
+    var apiCheckBusy by remember { mutableStateOf(false) }
+    var apiCheckStatus by remember { mutableStateOf("") }
 
     LaunchedEffect(userEmail) {
         cloudReady = false
@@ -548,6 +550,27 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
             }
         }
         Spacer(Modifier.height(18.dp))
+        OutlinedButton(onClick = {
+            if (!apiCheckBusy) {
+                apiCheckBusy = true
+                apiCheckStatus = "Checking API server..."
+                scope.launch {
+                    try { apiCheckStatus = AnisApi.checkConnection() }
+                    catch (e: Exception) { apiCheckStatus = e.message ?: "API connection test failed." }
+                    finally { apiCheckBusy = false }
+                }
+            }
+        }, enabled = !apiCheckBusy, modifier = Modifier.fillMaxWidth()) {
+            if (apiCheckBusy) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Default.CloudDone, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(if (apiCheckBusy) "Testing API..." else "Test AI server connection")
+        }
+        if (apiCheckStatus.isNotBlank()) Text(
+            apiCheckStatus,
+            color = if (apiCheckStatus.startsWith("Server online")) Color(0xFF188038) else BrandRed,
+            fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp)
+        )
         if (userEmail.isBlank()) {
             Text(if (createAccount) "Create your account" else "Sign in to ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Spacer(Modifier.height(10.dp))
