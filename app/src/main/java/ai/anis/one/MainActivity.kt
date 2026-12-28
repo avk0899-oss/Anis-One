@@ -499,6 +499,6 @@ private fun ToolQueryPage(title: String, action: String, description: String) {
                 Text(result, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
             }
         }
-        Text("Requires Gemini_Api_key and TAVILY_API_KEY secrets in Cloudflare Worker.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
+        Text("Requires Gemini_Api_key and Tavily_Api_Key secret in Cloudflare Worker.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
     }
 }
