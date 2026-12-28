@@ -119,7 +119,7 @@ fun AnisOneApp() {
             try {
                 lines.add(ChatLine(AnisApi.sendMessage(question), false))
             } catch (e: Exception) {
-                lines.add(ChatLine("Demo connection is not ready yet. API setup will be tested later. Details: ${e.message ?: "Connection unavailable"}", false))
+                lines.add(ChatLine("ANIS ONE could not get a response. ${e.message ?: "Please check your internet connection and try again."}", false))
             } finally {
                 busy = false
             }
