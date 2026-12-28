@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: anis-one-android-build
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
