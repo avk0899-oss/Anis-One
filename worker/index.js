@@ -61,18 +61,13 @@ async function openai(env, prompt) {
 }
 
 async function generateImage(env, prompt) {
-  const key = env.Openai_Api_Key || env.Open_Api_Key;
-  if (!key) return { error: "OpenAI API secret is not configured" };
-  const upstream = await fetch("https://api.openai.com/v1/images/generations", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-    body: JSON.stringify({ model: "gpt-image-1", prompt, size: "1024x1024", quality: "medium" })
+  if (!env.AI) return { error: "Free image generation is not connected. Enable the Workers AI binding named AI." };
+  const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+    prompt: String(prompt || "").slice(0, 2048),
+    steps: 4
   });
-  const data = await upstream.json();
-  if (!upstream.ok) throw new Error(data.error?.message || "Image generation failed (" + upstream.status + ")");
-  const image = data.data?.[0]?.b64_json;
-  if (!image) throw new Error("Image provider returned no image data");
-  return { imageBase64: image, revisedPrompt: data.data?.[0]?.revised_prompt || prompt };
+  if (!result?.image) throw new Error("Free image provider returned no image data");
+  return { imageBase64: result.image, revisedPrompt: prompt, provider: "Cloudflare Workers AI (FLUX.1 schnell)" };
 }
 async function searchWeb(env, query, depth = "basic", topic = "general") {
   if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
@@ -136,7 +131,9 @@ export default {
         webSearch: Boolean(env.Tavily_Api_Key),
         deepResearch: Boolean((env.Gemini_Api_key || env.Gemini_Api_Key) && env.Tavily_Api_Key),
         openai: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
-        images: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
+        images: Boolean(env.AI),
+        freeImages: Boolean(env.AI),
+        openaiImages: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
         news: Boolean(env.News_Api_Key)
       }
     });
