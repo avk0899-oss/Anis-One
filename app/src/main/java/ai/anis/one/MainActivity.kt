@@ -363,7 +363,7 @@ private fun HomePage(onSelect: (String) -> Unit) {
         val tools = listOf(
             Triple("Chat", "Instant AI answers", Icons.Default.ChatBubbleOutline),
             Triple("Search", "Find answers on the web", Icons.Default.Search),
-            Triple("Deep Research", "Detailed sourced reports", Icons.Default.QueryStats),
+            Triple("Deep Research", "Detailed sourced reports", Icons.Default.Insights),
             Triple("Images", "Create AI images", Icons.Default.Image),
             Triple("Files", "Understand your documents", Icons.Default.AttachFile),
             Triple("Voice", "Speak with your AI", Icons.Default.Mic)
@@ -403,7 +403,7 @@ private fun HomePage(onSelect: (String) -> Unit) {
             shape = RoundedCornerShape(18.dp)
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.WorkspacePremium, contentDescription = null, tint = BrandRed, modifier = Modifier.size(27.dp))
+                Icon(Icons.Default.Star, contentDescription = null, tint = BrandRed, modifier = Modifier.size(27.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Unlock more with Premium", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
