@@ -958,7 +958,8 @@ private fun writeProfessionalCvPdf(
     fun ensure(height: Float) { if (y + height > pageHeight - 48f) newPage() }
     fun wrapped(text: String, paint: Paint, indent: Float = 0f) {
         val maxWidth = pageWidth - margin * 2 - indent
-        text.split(Regex("\\\\s+")).forEach { word ->
+        var line = ""
+        text.split(Regex("\\s+")).forEach { word ->
             if (word.isBlank()) return@forEach
             val candidate = if (line.isEmpty()) word else "$line $word"
             if (paint.measureText(candidate) > maxWidth && line.isNotEmpty()) {
