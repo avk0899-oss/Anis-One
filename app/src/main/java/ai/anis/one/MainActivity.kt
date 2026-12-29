@@ -2,6 +2,10 @@ package ai.anis.one
 
 import android.os.Bundle
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import java.io.OutputStream
 import android.util.Base64
 import java.util.zip.ZipInputStream
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -785,13 +789,7 @@ private fun ModulePage(title: String, description: String, onAsk: (String) -> Un
                     else "Monthly balance: " + String.format("%.2f", income - expenses) + "\nSavings rate: " + if (income > 0) String.format("%.1f", ((income - expenses) / income) * 100) + "%" else "N/A"
                 }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Calculate my balance") }
             }
-            "Career" -> {
-                Text("QUICK CV PROFILE BUILDER", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                OutlinedTextField(one, { one = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Target job title") }, singleLine = true)
-                OutlinedTextField(two, { two = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Your skills") }, minLines = 2)
-                OutlinedTextField(three, { three = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Experience / education") }, minLines = 2)
-                Button(onClick = { onAsk(guidance + " Create a truthful CV profile. Target role: " + one + ". Skills: " + two + ". Experience and education: " + three + ". Return a professional summary and CV sections. Do not invent missing facts.") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = one.isNotBlank() || two.isNotBlank() || three.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Build my CV profile") }
-            }
+            "Career" -> ProfessionalCvBuilder(onAsk = onAsk)
             "Life", "Health" -> {
                 Text(if (title == "Life") "DAILY HABIT TRACKER" else "WELLNESS CHECKLIST", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 val items = if (title == "Life") listOf("Drink enough water", "Move or exercise", "Read or learn for 20 minutes", "Plan tomorrow") else listOf("Had water regularly", "Included balanced food", "Got some movement", "Made time to rest")
@@ -849,6 +847,154 @@ private fun ModulePage(title: String, description: String, onAsk: (String) -> Un
         }
         if (title == "Finance") Text("Financial information is educational, not personalized investment, tax or legal advice.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 14.dp))
     }
+}
+
+
+@Composable
+private fun ProfessionalCvBuilder(onAsk: (String) -> Unit) {
+    val context = LocalContext.current
+    var fullName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
+    var targetRole by remember { mutableStateOf("") }
+    var summary by remember { mutableStateOf("") }
+    var skills by remember { mutableStateOf("") }
+    var experience by remember { mutableStateOf("") }
+    var education by remember { mutableStateOf("") }
+    var certifications by remember { mutableStateOf("") }
+    var languages by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    val pdfLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    writeProfessionalCvPdf(output, fullName, email, phone, location, targetRole, summary, skills, experience, education, certifications, languages)
+                } ?: throw IllegalStateException("Could not open the selected save location.")
+                status = "Your professional CV PDF has been saved."
+            } catch (e: Exception) {
+                status = "PDF could not be saved: " + (e.message ?: "Please try again.")
+            }
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Text("PROFESSIONAL CV BUILDER", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Text("Fill in your real details. Required facts are never invented. Your PDF is created on your phone.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 5.dp, bottom = 10.dp))
+        Text("PERSONAL DETAILS", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(fullName, { fullName = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Full name *") }, singleLine = true)
+        OutlinedTextField(email, { email = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Professional email") }, singleLine = true)
+        OutlinedTextField(phone, { phone = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Phone / WhatsApp") }, singleLine = true)
+        OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("City, country") }, singleLine = true)
+        Text("CAREER PROFILE", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        OutlinedTextField(targetRole, { targetRole = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Target job title *") }, singleLine = true)
+        OutlinedTextField(summary, { summary = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Professional summary") }, minLines = 3)
+        OutlinedTextField(skills, { skills = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Key skills (comma separated)") }, minLines = 2)
+        Text("WORK & EDUCATION", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
+        OutlinedTextField(experience, { experience = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Work experience (job, employer, dates, duties)") }, minLines = 4)
+        OutlinedTextField(education, { education = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Education (qualification, institute, year)") }, minLines = 3)
+        OutlinedTextField(certifications, { certifications = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Certificates / training (optional)") }, minLines = 2)
+        OutlinedTextField(languages, { languages = it }, Modifier.fillMaxWidth().padding(top = 7.dp), label = { Text("Languages and proficiency") }, minLines = 2)
+        Button(
+            onClick = {
+                val cv = """Create a polished, ATS-friendly CV using ONLY these supplied facts. Do not invent dates, employers, qualifications, achievements, skills or language levels. If information is missing, omit it or mark it for the user to complete. Use concise professional wording, clear section headings and job-targeted keywords. Suggest improvements separately from factual CV content.
+Name: $fullName
+Email: $email
+Phone: $phone
+Location: $location
+Target role: $targetRole
+Summary: $summary
+Skills: $skills
+Experience: $experience
+Education: $education
+Certificates: $certifications
+Languages: $languages
+Return a complete CV draft and a short list of missing details to improve it."""
+                onAsk("Act as a senior CV writer and ATS resume specialist. " + cv)
+            },
+            enabled = fullName.isNotBlank() && targetRole.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = BrandRed)
+        ) { Text("Improve CV with AI") }
+        OutlinedButton(
+            onClick = { pdfLauncher.launch((fullName.ifBlank { "Professional" }.trim().replace(Regex("[^A-Za-z0-9_-]"), "_")) + "_CV.pdf") },
+            enabled = fullName.isNotBlank() && targetRole.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+        ) { Icon(Icons.Default.PictureAsPdf, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Create and save CV as PDF") }
+        if (status.isNotBlank()) Text(status, color = BrandRed, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+        Text("Tip: Add measurable achievements, exact employment dates and relevant certificates where available. Review every detail before applying.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+}
+
+private fun writeProfessionalCvPdf(
+    output: OutputStream, name: String, email: String, phone: String, location: String,
+    role: String, summary: String, skills: String, experience: String, education: String,
+    certifications: String, languages: String
+) {
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 44f
+    val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(45, 49, 57); textSize = 10.5f; typeface = Typeface.create("sans-serif", Typeface.NORMAL) }
+    val heading = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(227, 24, 55); textSize = 12f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
+    val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(30, 34, 42); textSize = 24f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
+    val rolePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(227, 24, 55); textSize = 12f; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
+    val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(100, 105, 115); textSize = 9f }
+    var pageNumber = 0
+    var page: PdfDocument.Page? = null
+    var canvas: android.graphics.Canvas? = null
+    var y = 0f
+    fun newPage() {
+        page?.let { document.finishPage(it) }
+        pageNumber++
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        canvas = page!!.canvas
+        canvas!!.drawColor(android.graphics.Color.WHITE)
+        y = 48f
+        if (pageNumber > 1) {
+            canvas!!.drawText(name, margin, y, heading)
+            y += 24f
+        }
+    }
+    fun ensure(height: Float) { if (y + height > pageHeight - 48f) newPage() }
+    fun wrapped(text: String, paint: Paint, indent: Float = 0f) {
+        val maxWidth = pageWidth - margin * 2 - indent
+        text.split(Regex("\\\\s+")).forEach { word ->
+            if (word.isBlank()) return@forEach
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (paint.measureText(candidate) > maxWidth && line.isNotEmpty()) {
+                ensure(15f); canvas!!.drawText(line, margin + indent, y, paint); y += 14f; line = word
+            } else line = candidate
+        }
+        if (line.isNotEmpty()) { ensure(15f); canvas!!.drawText(line, margin + indent, y, paint); y += 14f }
+    }
+    fun section(label: String, value: String) {
+        if (value.isBlank()) return
+        ensure(34f)
+        y += 9f
+        canvas!!.drawText(label.uppercase(), margin, y, heading)
+        y += 17f
+        value.lines().forEach { line -> if (line.isNotBlank()) wrapped(line.trim(), body) }
+    }
+    try {
+        newPage()
+        canvas!!.drawText(name.trim(), margin, y + 4f, namePaint); y += 27f
+        canvas!!.drawText(role.trim(), margin, y, rolePaint); y += 17f
+        val contact = listOf(email, phone, location).filter { it.isNotBlank() }.joinToString("   |   ")
+        if (contact.isNotBlank()) { wrapped(contact, small); y += 2f }
+        canvas!!.drawLine(margin, y + 2f, pageWidth - margin, y + 2f, Paint().apply { color = android.graphics.Color.LTGRAY; strokeWidth = 1f })
+        y += 12f
+        section("Professional Summary", summary)
+        section("Core Skills", skills)
+        section("Work Experience", experience)
+        section("Education", education)
+        section("Certifications & Training", certifications)
+        section("Languages", languages)
+        ensure(24f)
+        y += 12f
+        canvas!!.drawText("Prepared with ANIS ONE • Please verify all details before submission.", margin, y, small)
+        document.finishPage(page!!)
+        document.writeTo(output)
+    } finally { document.close() }
 }
 
 @Composable
