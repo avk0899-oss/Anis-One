@@ -742,75 +742,114 @@ private fun VoicePage(onStart: () -> Unit) {
 @Composable
 private fun ModulePage(title: String, description: String, onAsk: (String) -> Unit) {
     var question by remember(title) { mutableStateOf("") }
+    var one by remember(title) { mutableStateOf("") }
+    var two by remember(title) { mutableStateOf("") }
+    var three by remember(title) { mutableStateOf("") }
+    var result by remember(title) { mutableStateOf("") }
+    val checks = remember(title) { androidx.compose.runtime.mutableStateListOf(false, false, false, false) }
     val prompts = when (title) {
-        "Learn" -> listOf("Teach me a new topic step by step", "Make a 7-day study plan", "Create a quiz and check my answers", "Explain this topic with simple examples")
-        "Career" -> listOf("Improve my CV for a job", "Prepare me for an interview", "Suggest careers based on my skills", "Make a practical job-search plan")
-        "Health" -> listOf("Explain a health topic in simple words", "Create a beginner wellness routine", "Suggest balanced meal ideas", "Help me prepare questions for my doctor")
-        "Finance" -> listOf("Create a monthly budget", "Help me build an emergency fund", "Explain saving and compound interest", "Make a debt repayment plan")
-        "Connect" -> listOf("Draft a professional message", "Plan a team project", "Help me resolve a communication issue", "Create a meeting agenda")
-        "Business" -> listOf("Create a business plan outline", "Research a business idea", "Build a marketing plan", "Estimate startup costs and risks")
-        "Life" -> listOf("Build a daily routine", "Turn my goals into weekly steps", "Help me organize my priorities", "Create a habit tracker plan")
-        "Humanity" -> listOf("Explain a major global challenge", "Suggest ways to help my community", "Compare solutions to a social problem", "Explore sustainable living ideas")
-        else -> listOf("Explain an emerging technology", "Explore future career trends", "Compare possible future scenarios", "Separate proven facts from predictions")
+        "Learn" -> listOf("Teach me a topic step by step", "Make a 7-day study plan", "Create a quiz and check my answers")
+        "Career" -> listOf("Improve my CV for a job", "Prepare me for an interview", "Make a job-search plan")
+        "Health" -> listOf("Explain a health topic", "Suggest balanced meal ideas", "Prepare questions for my doctor")
+        "Finance" -> listOf("Build an emergency fund plan", "Explain compound interest", "Make a debt repayment plan")
+        "Connect" -> listOf("Draft a professional message", "Create a meeting agenda", "Help resolve a communication issue")
+        "Business" -> listOf("Validate my business idea", "Build a marketing plan", "Estimate startup risks")
+        "Life" -> listOf("Build a daily routine", "Break my goals into weekly steps", "Create a habit plan")
+        "Humanity" -> listOf("Suggest a community project", "Compare solutions to a social problem", "Explore sustainable living")
+        else -> listOf("Explain an emerging technology", "Explore future career trends", "Compare future scenarios")
     }
     val guidance = when (title) {
-        "Learn" -> "Act as a patient personal tutor. Adapt to the learner's level, explain in clear steps, use examples, check understanding, and finish with a short practice question."
-        "Career" -> "Act as a practical career coach. Give actionable job-search, CV and interview guidance. Never invent qualifications or job vacancies; warn about recruitment scams and fees."
-        "Health" -> "Provide general evidence-informed health education, not diagnosis or a replacement for a clinician. Ask for missing context when needed, mention important warning signs, and recommend urgent local medical help for emergencies. Do not prescribe medication or dosages."
-        "Finance" -> "Provide financial education and budgeting help, not personalized investment, tax or legal advice. State assumptions, show calculations where useful, explain risks, and never guarantee returns."
-        "Connect" -> "Act as a communication and collaboration assistant. Be respectful, clear and practical; provide ready-to-use drafts, agendas and action lists when useful."
-        "Business" -> "Act as a careful small-business planning assistant. Structure advice into customer, problem, offer, market validation, costs, risks and next steps. Label estimates and do not invent market facts."
-        "Life" -> "Act as a supportive planning assistant. Turn broad goals into realistic, manageable actions and avoid judgment or unrealistic promises."
-        "Humanity" -> "Give balanced, inclusive and respectful explanations. Distinguish established facts from uncertainty, consider different communities and focus on constructive, evidence-aware solutions."
-        else -> "Explore science, technology and future scenarios thoughtfully. Separate established evidence, plausible forecasts and speculation; include uncertainty and potential benefits and risks."
+        "Learn" -> "Act as a patient tutor. Explain in steps, use examples, adapt to my level and finish with a practice question."
+        "Career" -> "Act as a practical career coach. Never invent qualifications or vacancies; warn about recruitment scams and fees."
+        "Health" -> "Give general evidence-informed health education, not diagnosis or treatment. Do not prescribe medicines or dosages. Mention warning signs and urgent care when appropriate."
+        "Finance" -> "Give financial education and budgeting help, not personalized investment, tax or legal advice. State assumptions, show calculations and explain risks. Never guarantee returns."
+        "Connect" -> "Be a respectful communication assistant. Provide clear ready-to-use drafts, agendas and action lists."
+        "Business" -> "Be a careful small-business planning assistant. Cover customers, problem, offer, validation, costs, risks and next steps. Label estimates."
+        "Life" -> "Be a supportive planning assistant. Turn goals into realistic manageable actions without judgment."
+        "Humanity" -> "Give balanced, inclusive, evidence-aware explanations and constructive community solutions."
+        else -> "Explore science, technology and future scenarios. Separate established evidence, plausible forecasts and speculation; explain uncertainty."
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("SPECIAL SPACE", title)
         Text(description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp)
         Spacer(Modifier.height(14.dp))
-        Text("What would you like help with?", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 14.sp)
-        OutlinedTextField(
-            value = question,
-            onValueChange = { question = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            placeholder = { Text("Type your question or describe your goal...") },
-            minLines = 3,
-            maxLines = 5,
-            shape = RoundedCornerShape(14.dp)
-        )
-        Button(
-            onClick = { if (question.isNotBlank()) onAsk("ANIS ONE $title assistant. $guidance\n\nUser request: ${question.trim()}\n\nGive a useful, structured answer with practical next steps.") },
-            enabled = question.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
-            shape = RoundedCornerShape(12.dp)
-        ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Ask $title assistant") }
-        Spacer(Modifier.height(20.dp))
+        when (title) {
+            "Finance" -> {
+                Text("MONTHLY BUDGET CALCULATOR", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(one, { one = it; result = "" }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Monthly income") }, singleLine = true)
+                OutlinedTextField(two, { two = it; result = "" }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Monthly expenses") }, singleLine = true)
+                Button(onClick = {
+                    val income = one.toDoubleOrNull()
+                    val expenses = two.toDoubleOrNull()
+                    result = if (income == null || expenses == null || income < 0 || expenses < 0) "Enter valid non-negative numbers."
+                    else "Monthly balance: " + String.format("%.2f", income - expenses) + "\nSavings rate: " + if (income > 0) String.format("%.1f", ((income - expenses) / income) * 100) + "%" else "N/A"
+                }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Calculate my balance") }
+            }
+            "Career" -> {
+                Text("QUICK CV PROFILE BUILDER", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(one, { one = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Target job title") }, singleLine = true)
+                OutlinedTextField(two, { two = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Your skills") }, minLines = 2)
+                OutlinedTextField(three, { three = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Experience / education") }, minLines = 2)
+                Button(onClick = { onAsk(guidance + " Create a truthful CV profile. Target role: " + one + ". Skills: " + two + ". Experience and education: " + three + ". Return a professional summary and CV sections. Do not invent missing facts.") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), enabled = one.isNotBlank() || two.isNotBlank() || three.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Build my CV profile") }
+            }
+            "Life", "Health" -> {
+                Text(if (title == "Life") "DAILY HABIT TRACKER" else "WELLNESS CHECKLIST", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                val items = if (title == "Life") listOf("Drink enough water", "Move or exercise", "Read or learn for 20 minutes", "Plan tomorrow") else listOf("Had water regularly", "Included balanced food", "Got some movement", "Made time to rest")
+                items.forEachIndexed { index, item ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = checks[index], onCheckedChange = { checks[index] = it })
+                        Text(item, color = Ink, fontSize = 13.sp)
+                    }
+                }
+                Text(checks.count { it }.toString() + " of 4 items completed", color = BrandRed, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                TextButton(onClick = { for (i in checks.indices) checks[i] = false }) { Text("Reset checklist") }
+                if (title == "Health") Text("This is general wellness support, not a medical assessment. For urgent symptoms, contact local emergency services.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+            }
+            "Business" -> {
+                Text("STARTUP COST ESTIMATOR", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(one, { one = it; result = "" }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("One-time setup cost") }, singleLine = true)
+                OutlinedTextField(two, { two = it; result = "" }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Monthly running cost") }, singleLine = true)
+                OutlinedTextField(three, { three = it; result = "" }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Expected monthly revenue") }, singleLine = true)
+                Button(onClick = {
+                    val setup = one.toDoubleOrNull(); val cost = two.toDoubleOrNull(); val revenue = three.toDoubleOrNull()
+                    result = if (setup == null || cost == null || revenue == null || setup < 0 || cost < 0 || revenue < 0) "Enter valid non-negative numbers in all fields."
+                    else "Monthly operating result: " + String.format("%.2f", revenue - cost) + "\nFirst-month cash after setup: " + String.format("%.2f", revenue - cost - setup) + "\nEstimates only; results are not guaranteed."
+                }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Estimate business costs") }
+            }
+            "Learn" -> Text("Choose a topic below for a lesson, examples and a practice quiz.", color = Muted, fontSize = 12.sp)
+            "Connect" -> {
+                Text("MESSAGE DRAFTING", color = BrandRed, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                OutlinedTextField(one, { one = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Who is the message for?") }, singleLine = true)
+                OutlinedTextField(two, { two = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("What do you want to say?") }, minLines = 3)
+                Button(onClick = { onAsk(guidance + " Draft a clear message for " + one + ". Main points: " + two + ". Give a polished and a shorter version.") }, enabled = one.isNotBlank() && two.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Draft my message") }
+            }
+            "Humanity", "Future" -> {
+                OutlinedTextField(one, { one = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text(if (title == "Humanity") "Community issue to improve" else "Technology or trend to explore") }, minLines = 2)
+                Button(onClick = { onAsk(guidance + " Create a structured, practical plan or analysis for: " + one + ". Include steps, opportunities, risks and uncertainties.") }, enabled = one.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text(if (title == "Humanity") "Create community action plan" else "Explore future scenarios") }
+            }
+        }
+        if (result.isNotBlank()) Surface(Modifier.fillMaxWidth().padding(top = 10.dp), color = Color(0xFFFFF1F3), shape = RoundedCornerShape(12.dp)) {
+            Text(result, Modifier.padding(14.dp), color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("ASK THE AI ASSISTANT", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
+        OutlinedTextField(question, { question = it }, Modifier.fillMaxWidth().padding(top = 8.dp), placeholder = { Text("Type your question or goal...") }, minLines = 3, maxLines = 5, shape = RoundedCornerShape(14.dp))
+        Button(onClick = { if (question.isNotBlank()) onAsk("ANIS ONE " + title + " assistant. " + guidance + "\n\nUser request: " + question.trim() + "\n\nGive a useful structured answer with practical next steps.") }, enabled = question.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(top = 10.dp), colors = ButtonDefaults.buttonColors(containerColor = BrandRed), shape = RoundedCornerShape(12.dp)) {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Ask " + title + " assistant")
+        }
+        Spacer(Modifier.height(18.dp))
         Text("QUICK START", color = BrandRed, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.sp)
         prompts.forEach { prompt ->
-            Surface(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
-                    onAsk("ANIS ONE $title assistant. $guidance\n\nUser request: $prompt\n\nGive a useful, structured answer with practical next steps.")
-                },
-                color = Soft,
-                shape = RoundedCornerShape(13.dp)
-            ) {
+            Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onAsk("ANIS ONE " + title + " assistant. " + guidance + "\n\nUser request: " + prompt + "\n\nGive a useful structured answer with practical next steps.") }, color = Soft, shape = RoundedCornerShape(13.dp)) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(prompt, Modifier.weight(1f), fontSize = 13.sp, color = Ink)
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
                 }
             }
         }
-        if (title == "Health" || title == "Finance") {
-            Text(
-                if (title == "Health") "Health information is educational and cannot replace a qualified healthcare professional. For emergencies, contact local emergency services."
-                else "Finance information is educational, not personalized investment, tax or legal advice. Check important decisions with a qualified professional.",
-                color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 14.dp)
-            )
-        }
+        if (title == "Finance") Text("Financial information is educational, not personalized investment, tax or legal advice.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 14.dp))
     }
 }
-
 
 @Composable
 private fun ToolQueryPage(title: String, action: String, description: String) {
