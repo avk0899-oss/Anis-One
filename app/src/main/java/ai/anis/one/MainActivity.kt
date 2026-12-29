@@ -62,11 +62,14 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+// ANIS ONE visual system: signature red, deep navy, soft neutral surfaces.
 private val BrandRed = Color(0xFFE31837)
-private val Ink = Color(0xFF202124)
-private val Muted = Color(0xFF777777)
-private val Soft = Color(0xFFF7F7F8)
-private val Border = Color(0xFFECECEF)
+private val BrandRedDark = Color(0xFFBE1230)
+private val Ink = Color(0xFF172033)
+private val Muted = Color(0xFF687386)
+private val Soft = Color(0xFFF5F7FA)
+private val Border = Color(0xFFE5EAF1)
+private val SoftRed = Color(0xFFFFF1F3)
 
 data class ChatLine(val text: String, val fromUser: Boolean)
 
@@ -138,7 +141,31 @@ fun AnisOneApp() {
     }
 
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.0f)) {
-    MaterialTheme(colorScheme = lightColorScheme(primary = BrandRed, background = Color.White, surface = Color.White, onSurface = Ink)) {
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = BrandRed,
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFFFE6EB),
+            onPrimaryContainer = BrandRedDark,
+            secondary = Ink,
+            onSecondary = Color.White,
+            background = Soft,
+            surface = Color.White,
+            onSurface = Ink,
+            surfaceVariant = Soft,
+            onSurfaceVariant = Muted,
+            outline = Border
+        ),
+        typography = Typography(
+            bodyLarge = MaterialTheme.typography.bodyLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+            bodyMedium = MaterialTheme.typography.bodyMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+            bodySmall = MaterialTheme.typography.bodySmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif),
+            titleLarge = MaterialTheme.typography.titleLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.Bold),
+            titleMedium = MaterialTheme.typography.titleMedium.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.SemiBold),
+            titleSmall = MaterialTheme.typography.titleSmall.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.SemiBold),
+            labelLarge = MaterialTheme.typography.labelLarge.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif, fontWeight = FontWeight.SemiBold)
+        )
+    ) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -287,7 +314,7 @@ private fun AnisLogo(size: Int) {
 private fun HomePage(onSelect: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Spacer(Modifier.height(12.dp))
-        Surface(shape = RoundedCornerShape(22.dp), color = Color(0xFFFFF1F3), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(22.dp), color = SoftRed, modifier = Modifier.fillMaxWidth()) {
             Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("YOUR AI COMPANION", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
