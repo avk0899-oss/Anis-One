@@ -8,7 +8,7 @@ const json = (data, status = 200, requestId = "") => new Response(JSON.stringify
 });
 
 // Bound upstream wait time so slow providers cannot hold requests indefinitely.
-async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort("upstream_timeout"), timeoutMs);
   try {
