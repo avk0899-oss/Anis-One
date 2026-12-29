@@ -3,16 +3,27 @@ const cors = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type"
 };
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8" }
+const json = (data, status = 200, requestId = "") => new Response(JSON.stringify(data), {
+  status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(requestId ? { "X-Request-ID": requestId } : {}) }
 });
+
+// Bound upstream wait time so slow providers cannot hold requests indefinitely.
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("upstream_timeout"), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function gemini(env, prompt) {
   const key = env.Gemini_Api_key || env.Gemini_Api_Key;
   if (!key) return { error: "Gemini_Api_key secret is not configured" };
 
   // Google Gemini Interactions API (current REST endpoint).
-  const upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+  const upstream = await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -43,7 +54,7 @@ async function gemini(env, prompt) {
 
 async function openai(env, prompt) {
   if (!(env.Openai_Api_Key || env.Open_Api_Key)) return { error: "Openai_Api_Key secret is not configured" };
-  const upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+  const upstream = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${(env.Openai_Api_Key || env.Open_Api_Key)}` },
     body: JSON.stringify({
@@ -71,7 +82,7 @@ async function generateImage(env, prompt) {
 }
 async function searchWeb(env, query, depth = "basic", topic = "general") {
   if (!env.Tavily_Api_Key) return { error: "Tavily_Api_Key secret is not configured" };
-  const response = await fetch("https://api.tavily.com/search", {
+  const response = await fetchWithTimeout("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -104,7 +115,7 @@ async function newsSearch(env, query) {
   url.searchParams.set("language", "en");
   url.searchParams.set("sortBy", "publishedAt");
   url.searchParams.set("pageSize", "10");
-  const response = await fetch(url, { headers: {
+  const response = await fetchWithTimeout(url, { headers: {
     "X-Api-Key": env.News_Api_Key,
     "User-Agent": "ANIS-ONE/1.0 (news client)",
     "Accept": "application/json"
@@ -138,12 +149,21 @@ export default {
       }
     });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const requestId = request.headers.get("cf-ray") || crypto.randomUUID();
+    const contentType = request.headers.get("content-type") || "";
+    const contentLength = Number(request.headers.get("content-length") || 0);
+    if (!contentType.toLowerCase().includes("application/json")) {
+      return json({ error: "Content-Type must be application/json", requestId }, 415, requestId);
+    }
+    if (contentLength > 20000) {
+      return json({ error: "Request body is too large", requestId }, 413, requestId);
+    }
     try {
       const body = await request.json();
       const message = String(body.message || body.query || "").trim();
       const action = String(body.action || "chat").toLowerCase();
-      if (!message) return json({ error: "Message is required" }, 400);
-      if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)" }, 413);
+      if (!message) return json({ error: "Message is required", requestId }, 400, requestId);
+      if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)", requestId }, 413, requestId);
 
       if (action === "chat") {
         // Route current-news questions through live web search before drafting the answer.
@@ -161,22 +181,22 @@ export default {
           const prompt = `Answer the user's current-news question using the live search evidence below. Summarize the newest relevant developments, include dates when available, distinguish confirmed facts from uncertainty, and do not invent details. If the evidence is weak or unrelated, say so clearly. Finish with a Sources list using the exact supplied titles and URLs. User question: ${message}\n\nLive search evidence:\n${evidence}`;
           const drafted = await gemini(env, prompt);
           if (drafted.error) return json(drafted, 503);
-          return json({ reply: drafted.reply, sources: live.results.map(({ title, url }) => ({ title, url })) });
+          return json({ reply: drafted.reply, sources: live.results.map(({ title, url }) => ({ title, url })), requestId }, 200, requestId);
         }
         const result = await gemini(env, message);
-        return result.error ? json(result, 503) : json(result);
+        return result.error ? json({ ...result, requestId }, 503, requestId) : json({ ...result, requestId }, 200, requestId);
       }
       if (action === "image") {
         const result = await generateImage(env, message);
-        return result.error ? json(result, 503) : json(result);
+        return result.error ? json({ ...result, requestId }, 503, requestId) : json({ ...result, requestId }, 200, requestId);
       }
       if (action === "openai") {
         const result = await openai(env, message);
-        return result.error ? json(result, 503) : json(result);
+        return result.error ? json({ ...result, requestId }, 503, requestId) : json({ ...result, requestId }, 200, requestId);
       }
       if (action === "search") {
         const result = await searchWeb(env, message, "basic");
-        return result.error ? json(result, 503) : json(result);
+        return result.error ? json({ ...result, requestId }, 503, requestId) : json({ ...result, requestId }, 200, requestId);
       }
       if (action === "news") {
         // Use Tavily's live news index for current headlines; NewsAPI's
@@ -206,11 +226,16 @@ export default {
         const prompt = `Prepare a careful research brief for this question: ${message}\n\nUse ONLY the supplied search evidence. Distinguish established facts from uncertainty, do not invent facts or citations, and include a Sources list using the exact URLs and titles supplied. If evidence is insufficient, say so.\n\nSearch evidence:\n${sourceText}`;
         const drafted = await gemini(env, prompt);
         if (drafted.error) return json(drafted, 503);
-        return json({ reply: drafted.reply, sources: research.results.map(({ title, url }) => ({ title, url })) });
+        return json({ reply: drafted.reply, sources: research.results.map(({ title, url }) => ({ title, url })), requestId }, 200, requestId);
       }
       return json({ error: "Unknown action. Use chat, openai, image, search, news, or research." }, 400);
     } catch (error) {
-      return json({ error: error?.message || "Unexpected Worker error" }, 500);
+      const timedOut = error?.name === "AbortError" || String(error?.message || "").includes("upstream_timeout");
+      return json({
+        error: timedOut ? "AI provider timed out. Please retry." : (error?.message || "Unexpected Worker error"),
+        code: timedOut ? "UPSTREAM_TIMEOUT" : "UPSTREAM_OR_WORKER_ERROR",
+        requestId
+      }, timedOut ? 504 : 502, requestId);
     }
   }
 };
