@@ -21,7 +21,7 @@ jobs:
         with:
           gradle-version: "8.9"
       # Keep the same debug signing certificate across GitHub-hosted runners.
-      # Android requires an identical signing certificate for in-place APK updates.
+      # Android requires an identical signing certificate for in-place updates.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
@@ -29,9 +29,15 @@ jobs:
           key: anis-one-debug-signing-v1
       - name: Build APK and AAB
         run: gradle assembleDebug bundleRelease
+      # Phone installation download: APK only, not the much larger AAB.
       - uses: actions/upload-artifact@v4
         with:
-          name: anis-one-android-build
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/bundle/release/*.aab
+          name: anis-one-install-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      # Separate Play Store package; users installing directly do not need it.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anis-one-play-store-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
