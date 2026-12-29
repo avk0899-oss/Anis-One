@@ -471,29 +471,85 @@ private fun ToolCard(title: String, subtitle: String, modifier: Modifier = Modif
 
 @Composable
 private fun ExplorePage(onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+    val pages = listOf(
+        Triple("Chat", "Instant AI answers", Icons.Default.ChatBubbleOutline),
+        Triple("Web Search", "Find current information", Icons.Default.Search),
+        Triple("Deep Research", "Detailed sourced reports", Icons.Default.Insights),
+        Triple("News", "Recent stories and updates", Icons.Default.AutoAwesome),
+        Triple("Images", "Create AI artwork", Icons.Default.Image),
+        Triple("Files", "Understand documents", Icons.Default.AttachFile),
+        Triple("Voice", "Speak with your AI", Icons.Default.Mic),
+        Triple("Learn", "Lessons and practice", Icons.Default.AutoAwesome),
+        Triple("Career", "CV and interview support", Icons.Default.PersonOutline),
+        Triple("Health", "General wellness information", Icons.Default.Favorite),
+        Triple("Finance", "Budgets and money learning", Icons.Default.Star),
+        Triple("Business", "Ideas and planning", Icons.Default.Insights),
+        Triple("Connect", "Messages and collaboration", Icons.Default.ChatBubbleOutline),
+        Triple("Life", "Goals and daily routines", Icons.Default.CheckCircle),
+        Triple("Humanity", "Community and society", Icons.Default.Explore),
+        Triple("Future", "Science and emerging trends", Icons.Default.AutoAwesome),
+        Triple("Plans", "Explore membership options", Icons.Default.Star)
+    )
+    Column(Modifier.fillMaxSize().background(Soft).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(18.dp))
         SectionHeading("DISCOVER", "Explore ANIS ONE")
-        val pages = listOf("Web Search", "Deep Research", "News", "Files", "Voice", "Images", "Learn", "Career", "Health", "Finance", "Connect", "Business", "Life", "Humanity", "Future", "Plans", "Admin")
-        pages.forEach { page ->
-            Row(Modifier.fillMaxWidth().clickable { onSelect(when (page) { "Web Search" -> "Search"; else -> page }) }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).background(Color(0xFFFFF1F3), RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-                    Text(page.take(1), color = BrandRed, fontWeight = FontWeight.Bold)
+        Text("Everything you need, organised in one place.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(16.dp))
+        pages.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { item ->
+                    Surface(
+                        modifier = Modifier.weight(1f).padding(bottom = 10.dp).height(112.dp)
+                            .clickable { onSelect(if (item.first == "Web Search") "Search" else item.first) },
+                        color = Color.White, shape = RoundedCornerShape(17.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Border), shadowElevation = 1.dp
+                    ) {
+                        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(36.dp).background(SoftRed, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                                Icon(item.third, contentDescription = null, tint = BrandRed, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(item.first, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(item.second, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2)
+                        }
+                    }
                 }
-                Text(page, Modifier.weight(1f).padding(start = 12.dp), fontWeight = FontWeight.Medium)
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Muted)
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            HorizontalDivider(color = Border)
         }
+        Text("One Intelligence. Infinite Possibilities.", color = Muted, fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
 @Composable
 private fun MenuPage(onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+    val pages = listOf(
+        Triple("Home", "Your AI workspace", Icons.Default.Home),
+        Triple("Chat", "Start a conversation", Icons.Default.ChatBubbleOutline),
+        Triple("Explore", "Discover all tools", Icons.Default.Explore),
+        Triple("History", "Recent conversations", Icons.Default.History),
+        Triple("Plans", "Membership and benefits", Icons.Default.Star),
+        Triple("Profile", "Account and settings", Icons.Default.PersonOutline)
+    )
+    Column(Modifier.fillMaxSize().background(Soft).verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("MENU", "Your ANIS ONE")
-        listOf("Home", "Chat", "Explore", "History", "Plans", "Profile").forEach { page ->
-            TextButton(onClick = { onSelect(page) }, modifier = Modifier.fillMaxWidth()) {
-                Text(page, Modifier.fillMaxWidth(), color = Ink)
+        Surface(color = Color.White, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border)) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+                pages.forEachIndexed { index, item ->
+                    Row(Modifier.fillMaxWidth().clickable { onSelect(item.first) }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).background(SoftRed, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                            Icon(item.third, contentDescription = null, tint = BrandRed)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(item.first, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(item.second, color = Muted, fontSize = 11.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Muted)
+                    }
+                    if (index != pages.lastIndex) HorizontalDivider(color = Border)
+                }
             }
         }
     }
@@ -561,22 +617,40 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String
 
 @Composable
 private fun HistoryPage(lines: List<ChatLine>, onOpen: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
+    Column(Modifier.fillMaxSize().background(Soft).padding(18.dp)) {
         SectionHeading("YOUR ACTIVITY", "Chat History")
+        Text("Pick up where you left off.", color = Muted, fontSize = 13.sp)
+        Spacer(Modifier.height(14.dp))
         if (lines.isEmpty()) {
-            Text("Your conversations will appear here.", color = Muted)
-            Text("No saved conversations yet.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Surface(color = Color.White, shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(58.dp).background(SoftRed, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = BrandRed, modifier = Modifier.size(27.dp))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text("No conversations yet", color = Ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Your recent chat will appear here.", color = Muted, fontSize = 12.sp)
+                }
+            }
         } else {
-            Surface(color = Soft, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable { onOpen() }) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Current conversation", fontWeight = FontWeight.Bold)
-                    Text("${lines.size} messages in this session", color = Muted, fontSize = 12.sp)
-                    Text(lines.firstOrNull { it.fromUser }?.text.orEmpty().take(90), modifier = Modifier.padding(top = 8.dp))
-                    Text("Open chat  ›", color = BrandRed, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+            Surface(color = Color.White, shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border), modifier = Modifier.fillMaxWidth().clickable { onOpen() }) {
+                Column(Modifier.padding(17.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).background(SoftRed, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, tint = BrandRed)
+                        }
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text("Current conversation", fontWeight = FontWeight.Bold, color = Ink, fontSize = 14.sp)
+                            Text("${lines.size} messages in this session", color = Muted, fontSize = 11.sp)
+                        }
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
+                    }
+                    Text(lines.firstOrNull { it.fromUser }?.text.orEmpty().take(120), modifier = Modifier.padding(top = 14.dp), color = Ink, fontSize = 13.sp, lineHeight = 19.sp)
+                    Text("OPEN CHAT", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
                 }
             }
         }
-        Text("This device keeps recent chat messages. Sign in from Profile to sync this conversation with your private cloud account.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 18.dp))
+        Text("Recent messages are stored on this device. Sign in from Profile to sync your conversation to your account.", color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 16.dp))
     }
 }
 
@@ -836,16 +910,22 @@ private fun InfoPage(title: String, description: String, items: List<String>, st
 
 @Composable
 private fun VoicePage(onStart: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(88.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Mic, contentDescription = null, tint = BrandRed, modifier = Modifier.size(42.dp))
+    Column(Modifier.fillMaxSize().background(Soft).padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = Color.White, shape = RoundedCornerShape(26.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Border), shadowElevation = 2.dp) {
+            Column(Modifier.fillMaxWidth().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(92.dp).background(SoftRed, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Mic, contentDescription = null, tint = BrandRed, modifier = Modifier.size(42.dp))
+                }
+                Spacer(Modifier.height(18.dp))
+                Text("Voice Assistant", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Talk naturally with ANIS ONE. Speak your question in chat and listen to the answer.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = onStart, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed), shape = RoundedCornerShape(13.dp)) {
+                    Icon(Icons.Default.Mic, contentDescription = null); Spacer(Modifier.width(8.dp)); Text("Open voice chat")
+                }
+                Text("Microphone access depends on your Android speech-recognition service.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+            }
         }
-        Spacer(Modifier.height(18.dp))
-        Text("Voice Assistant", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
-        Text("Speak your question in chat, then listen to ANIS ONE read its answer aloud.", color = Muted, fontSize = 13.sp, lineHeight = 20.sp)
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = onStart, colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) { Text("Open voice chat") }
-        Text("Microphone availability depends on your Android speech-recognition service.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
     }
 }
 
