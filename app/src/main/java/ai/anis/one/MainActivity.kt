@@ -574,7 +574,7 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String
             }
         }
         if (lines.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxSize().background(Soft).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             AnisLogo(58)
             Spacer(Modifier.height(18.dp))
             Text("How can I help you today?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -590,7 +590,7 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
             lines.forEach { line ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start) {
-                    Surface(color = if (line.fromUser) Color(0xFFFFE9ED) else Soft, shape = RoundedCornerShape(18.dp), modifier = Modifier.widthIn(max = 320.dp)) {
+                    Surface(color = if (line.fromUser) SoftRed else Color.White, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (line.fromUser) 5.dp else 18.dp, bottomStart = if (line.fromUser) 18.dp else 5.dp), border = if (line.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp, Border), modifier = Modifier.widthIn(max = 320.dp)) {
                         Column(Modifier.padding(14.dp)) {
                             Text(line.text, color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
                             if (!line.fromUser) {
