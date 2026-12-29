@@ -187,14 +187,25 @@ fun AnisOneApp() {
                             }
                         }
                     },
-                    navigationIcon = {
-                        IconButton(onClick = { selectedPage = if (selectedPage == "Menu") "Home" else "Menu" }) {
-                            Icon(if (selectedPage == "Menu") Icons.Default.Close else Icons.Default.Menu, contentDescription = "Menu", tint = Ink)
-                        }
-                    },
+                    navigationIcon = {},
                     actions = {
-                        IconButton(onClick = { lines.clear(); selectedPage = "Chat" }) {
-                            Icon(Icons.Default.Add, contentDescription = "New chat", tint = BrandRed)
+                        Surface(
+                            onClick = { selectedPage = "Plans" },
+                            shape = RoundedCornerShape(22.dp),
+                            color = SoftRed,
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Row(
+                                Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Star, contentDescription = null, tint = BrandRed, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Pro", color = BrandRedDark, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        IconButton(onClick = { selectedPage = "Profile" }) {
+                            Icon(Icons.Default.AccountCircle, contentDescription = "Profile", tint = Ink, modifier = Modifier.size(27.dp))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
