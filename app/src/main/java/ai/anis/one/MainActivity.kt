@@ -117,6 +117,11 @@ fun AnisOneApp() {
     fun sendMessage(text: String, model: String = selectedModel) {
         val question = text.trim()
         if (question.isEmpty() || busy) return
+        if (FirebaseAuth.getInstance().currentUser == null) {
+            lines.add(ChatLine("Please sign in or create a free ANIS ONE account in Profile before using AI services.", false))
+            selectedPage = "Profile"
+            return
+        }
         lines.add(ChatLine(question, true))
         input = ""
         selectedPage = "Chat"
