@@ -50,7 +50,7 @@ async function verifyFirebaseToken(request) {
     const data = await response.json();
     firebaseKeysCache = data.keys || [];
     const cacheControl = response.headers.get("cache-control") || "";
-    const maxAge = Number(cacheControl.match(/max-age=(\\d+)/)?.[1] || 3600);
+    const maxAge = Number(cacheControl.match(/max-age=(\d+)/)?.[1] || 3600);
     firebaseKeysExpiry = Date.now() + Math.min(maxAge, 21600) * 1000;
   }
   const jwk = firebaseKeysCache.find(key => key.kid === header.kid);
