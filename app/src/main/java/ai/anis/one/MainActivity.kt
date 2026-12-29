@@ -882,7 +882,7 @@ private fun ImageStudioPage() {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("CREATE", "AI Image Studio")
-        Text("Describe the image you want to create. Images use your connected OpenAI key.", color = Muted, fontSize = 13.sp)
+        Text("Create images for free with Cloudflare AI. Daily usage limits apply.", color = Muted, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().background(Soft, RoundedCornerShape(15.dp)).padding(15.dp), minLines = 3, maxLines = 6, decorationBox = { inner -> if (prompt.isEmpty()) Text("A cinematic mountain landscape at sunrise...", color = Muted); inner() })
         Spacer(Modifier.height(12.dp))
