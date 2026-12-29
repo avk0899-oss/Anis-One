@@ -77,11 +77,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AnisOneApp() {
     var input by remember { mutableStateOf("") }
+    val context = LocalContext.current
     val modelPrefs = remember { context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE) }
     var selectedModel by remember { mutableStateOf(modelPrefs.getString("selected_model", "Gemini") ?: "Gemini") }
     var busy by remember { mutableStateOf(false) }
     var selectedPage by remember { mutableStateOf("Home") }
-    val context = LocalContext.current
     val lines = remember {
         mutableStateListOf<ChatLine>().apply {
             val saved = context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE).getString("chat_history", "[]")
