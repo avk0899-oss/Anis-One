@@ -183,7 +183,7 @@ fun AnisOneApp() {
                             Image(painter = painterResource(id = R.drawable.anis_launcher), contentDescription = "ANIS ONE logo", modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text("ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
+                                Text("ANIS ONE", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = BrandRed, letterSpacing = 0.2.sp)
                                 Text("One Intelligence. Infinite Possibilities.", fontSize = 10.sp, color = Muted, maxLines = 1)
                             }
                         }
