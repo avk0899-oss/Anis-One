@@ -77,7 +77,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AnisOneApp() {
     var input by remember { mutableStateOf("") }
-    var selectedModel by remember { mutableStateOf("Gemini") }
+    val modelPrefs = remember { context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE) }
+    var selectedModel by remember { mutableStateOf(modelPrefs.getString("selected_model", "Gemini") ?: "Gemini") }
     var busy by remember { mutableStateOf(false) }
     var selectedPage by remember { mutableStateOf("Home") }
     val context = LocalContext.current
@@ -212,7 +213,10 @@ fun AnisOneApp() {
                 when (selectedPage) {
                     "Menu" -> MenuPage(onSelect = { selectedPage = it })
                     "Home" -> HomePage(onSelect = { selectedPage = it })
-                    "Chat" -> ChatPage(lines, busy, selectedModel, { selectedModel = it }) { sendMessage(it) }
+                    "Chat" -> ChatPage(lines, busy, selectedModel, { model ->
+                        selectedModel = model
+                        modelPrefs.edit().putString("selected_model", model).apply()
+                    }) { sendMessage(it) }
                     "Explore" -> ExplorePage(onSelect = { selectedPage = it })
                     "History" -> HistoryPage(lines) { selectedPage = "Chat" }
                     "Plans" -> PlansPage()
