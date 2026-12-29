@@ -1,7 +1,7 @@
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type"
+  "Access-Control-Allow-Headers": "Content-Type, Authorization"
 };
 const json = (data, status = 200, requestId = "") => new Response(JSON.stringify(data), {
   status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...(requestId ? { "X-Request-ID": requestId } : {}) }
@@ -16,6 +16,49 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 45000) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+
+const FIREBASE_PROJECT_ID = "anis-one-6e656";
+let firebaseKeysCache = null;
+let firebaseKeysExpiry = 0;
+function decodeBase64Url(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+async function verifyFirebaseToken(request) {
+  const authorization = request.headers.get("Authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+  if (!token) throw new Error("Sign in to ANIS ONE to use AI services.");
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Invalid sign-in token. Please sign in again.");
+  const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+  const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+  const now = Math.floor(Date.now() / 1000);
+  if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported sign-in token.");
+  if (claims.aud !== FIREBASE_PROJECT_ID ||
+      claims.iss !== "https://securetoken.google.com/" + FIREBASE_PROJECT_ID ||
+      typeof claims.sub !== "string" || !claims.sub ||
+      !Number.isFinite(claims.exp) || claims.exp <= now ||
+      !Number.isFinite(claims.iat) || claims.iat > now + 60) {
+    throw new Error("Sign-in token is expired or invalid. Please sign in again.");
+  }
+  if (!firebaseKeysCache || Date.now() > firebaseKeysExpiry) {
+    const response = await fetchWithTimeout("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com", {}, 10000);
+    if (!response.ok) throw new Error("Could not verify sign-in with Firebase. Please retry.");
+    const data = await response.json();
+    firebaseKeysCache = data.keys || [];
+    const cacheControl = response.headers.get("cache-control") || "";
+    const maxAge = Number(cacheControl.match(/max-age=(\\d+)/)?.[1] || 3600);
+    firebaseKeysExpiry = Date.now() + Math.min(maxAge, 21600) * 1000;
+  }
+  const jwk = firebaseKeysCache.find(key => key.kid === header.kid);
+  if (!jwk) throw new Error("Sign-in token key is not recognized. Please sign in again.");
+  const publicKey = await crypto.subtle.importKey("jwk", jwk, {name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"}, false, ["verify"]);
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  if (!valid) throw new Error("Sign-in token signature is invalid.");
+  return claims.sub;
 }
 
 async function gemini(env, prompt) {
@@ -145,7 +188,9 @@ export default {
         images: Boolean(env.AI),
         freeImages: Boolean(env.AI),
         openaiImages: Boolean((env.Openai_Api_Key || env.Open_Api_Key)),
-        news: Boolean(env.News_Api_Key)
+        news: Boolean(env.News_Api_Key),
+        authenticationRequired: true,
+        perUserRateLimit: Boolean(env.RATE_LIMITER)
       }
     });
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -160,8 +205,14 @@ export default {
     }
     try {
       const body = await request.json();
-      const message = String(body.message || body.query || "").trim();
       const action = String(body.action || "chat").toLowerCase();
+      const userId = await verifyFirebaseToken(request);
+      if (env.RATE_LIMITER) {
+        const cost = action === "research" || action === "image" ? 5 : (action === "search" || action === "news" ? 2 : 1);
+        const limit = await env.RATE_LIMITER.limit({ key: userId, delta: cost });
+        if (!limit.success) return json({ error: "You've reached the short-term request limit. Please wait a minute and try again.", code: "RATE_LIMITED", requestId }, 429, requestId);
+      }
+      const message = String(body.message || body.query || "").trim();
       if (!message) return json({ error: "Message is required", requestId }, 400, requestId);
       if (message.length > 12000) return json({ error: "Message is too long (12,000 characters maximum)", requestId }, 413, requestId);
 
@@ -231,11 +282,12 @@ export default {
       return json({ error: "Unknown action. Use chat, openai, image, search, news, or research." }, 400);
     } catch (error) {
       const timedOut = error?.name === "AbortError" || String(error?.message || "").includes("upstream_timeout");
+      const unauthorized = /sign in|sign-in token|invalid sign-in|unsupported sign-in/i.test(error?.message || "");
       return json({
         error: timedOut ? "AI provider timed out. Please retry." : (error?.message || "Unexpected Worker error"),
-        code: timedOut ? "UPSTREAM_TIMEOUT" : "UPSTREAM_OR_WORKER_ERROR",
+        code: unauthorized ? "UNAUTHORIZED" : (timedOut ? "UPSTREAM_TIMEOUT" : "UPSTREAM_OR_WORKER_ERROR"),
         requestId
-      }, timedOut ? 504 : 502, requestId);
+      }, unauthorized ? 401 : (timedOut ? 504 : 502), requestId);
     }
   }
 };
