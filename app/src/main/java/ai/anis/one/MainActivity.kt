@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -179,7 +180,7 @@ fun AnisOneApp() {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            AnisLogo(38)
+                            Image(painter = painterResource(id = R.drawable.anis_launcher), contentDescription = "ANIS ONE logo", modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text("ANIS ONE", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Ink)
