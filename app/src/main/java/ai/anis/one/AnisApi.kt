@@ -8,6 +8,8 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.HttpURLConnection
 import java.net.URL
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.tasks.await
 
 data class AnisResult(val text: String, val sources: List<Pair<String, String>> = emptyList())
 
@@ -96,7 +98,7 @@ object AnisApi {
         AnisResult(text, sources)
     }
 
-    private fun post(action: String, message: String, timeout: Int): JSONObject {
+    private suspend fun post(action: String, message: String, timeout: Int): JSONObject {
         val connection = URL(WORKER_URL).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
@@ -104,6 +106,9 @@ object AnisApi {
             connection.readTimeout = timeout
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val idToken = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                ?: throw IllegalStateException("Sign in to your ANIS ONE account before using AI services.")
+            connection.setRequestProperty("Authorization", "Bearer $idToken")
             val payload = JSONObject().put("action", action).put("message", message)
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
