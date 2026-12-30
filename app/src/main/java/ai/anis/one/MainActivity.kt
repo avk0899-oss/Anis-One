@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -55,6 +56,10 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.tasks.await
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.MobileAds
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONArray
@@ -77,6 +82,7 @@ data class ChatLine(val text: String, val fromUser: Boolean)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        MobileAds.initialize(this)
         setContent { AnisOneApp() }
     }
 }
@@ -482,6 +488,29 @@ private fun HomePage(onSelect: (String) -> Unit) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
+@Composable
+private fun BannerAd() {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Divider(color = Border.copy(alpha = 0.7f), thickness = 1.dp)
+        AndroidView(
+            factory = { ctx ->
+                AdView(ctx).apply {
+                    adUnitId = "ca-app-pub-3940256099942544/9214589741"
+                    val widthDp = (ctx.resources.displayMetrics.widthPixels /
+                        ctx.resources.displayMetrics.density).toInt()
+                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
+                    loadAd(AdRequest.Builder().build())
+                }
+            },
+            modifier = Modifier.fillMaxWidth().wrapContentHeight()
+        )
+    }
+}
+
 @Composable
 private fun SectionHeading(kicker: String, title: String) {
     Text(kicker, color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
