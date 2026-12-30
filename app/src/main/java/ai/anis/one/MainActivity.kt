@@ -183,7 +183,10 @@ fun AnisOneApp() {
                             Image(painter = painterResource(id = R.drawable.anis_logo_foreground), contentDescription = "ANIS ONE red knot logo", modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text("ANIS ONE", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = BrandRed, letterSpacing = 0.2.sp)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("ANIS", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Ink, letterSpacing = 0.2.sp)
+                                    Text(" ONE", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = BrandRed, letterSpacing = 0.2.sp)
+                                }
                                 Text("One Intelligence. Infinite Possibilities.", fontSize = 10.sp, color = Muted, maxLines = 1)
                             }
                         }
@@ -332,122 +335,150 @@ private fun AnisLogo(size: Int) {
 
 @Composable
 private fun HomePage(onSelect: (String) -> Unit) {
+    val tools = listOf(
+        Triple("Chat", "Instant AI answers", Icons.Default.ChatBubbleOutline),
+        Triple("Search", "Find answers on the web", Icons.Default.Search),
+        Triple("Deep Research", "Detailed sourced reports", Icons.Default.Insights),
+        Triple("Images", "Create AI images", Icons.Default.Image),
+        Triple("Files", "Understand your documents", Icons.Default.AttachFile),
+        Triple("Voice", "Speak with your AI", Icons.Default.Mic)
+    )
+    val spaces = listOf(
+        Triple("Learn", Icons.Default.School, "Study smarter"),
+        Triple("Career", Icons.Default.Work, "Grow your career"),
+        Triple("Health", Icons.Default.Favorite, "Wellness guidance"),
+        Triple("Finance", Icons.Default.AccountBalance, "Manage money"),
+        Triple("Business", Icons.Default.BusinessCenter, "Build ideas"),
+        Triple("Life", Icons.Default.AutoAwesome, "Daily goals"),
+        Triple("Connect", Icons.Default.Forum, "Communicate"),
+        Triple("Humanity", Icons.Default.Public, "Make an impact"),
+        Triple("Future", Icons.Default.Explore, "What's next")
+    )
     Column(
-        Modifier.fillMaxSize()
-            .background(Color.White)
+        Modifier.fillMaxSize().background(Color.White)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
+            .padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(20.dp))
-        Text("WELCOME TO ANIS ONE", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-        Spacer(Modifier.height(8.dp))
-        Text("Hello! 👋", color = Ink, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-        Text("How can I help you today?", color = Muted, fontSize = 16.sp, lineHeight = 23.sp)
-        Spacer(Modifier.height(20.dp))
-
+        Spacer(Modifier.height(14.dp))
         Surface(
-            modifier = Modifier.fillMaxWidth().clickable { onSelect("Chat") },
-            shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = androidx.compose.foundation.BorderStroke(1.dp, Border),
-            shadowElevation = 2.dp
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFFFFF0F3)
         ) {
-            Row(Modifier.padding(start = 16.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = BrandRed, modifier = Modifier.size(21.dp))
-                Text("Ask anything...", Modifier.weight(1f).padding(horizontal = 12.dp), color = Muted, fontSize = 15.sp)
-                Surface(shape = CircleShape, color = BrandRed, modifier = Modifier.size(42.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, top = 18.dp, bottom = 18.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("WELCOME TO ANIS ONE", color = BrandRed, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    Spacer(Modifier.height(9.dp))
+                    Text("One app. Many\npossibilities.", color = Ink, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Your AI space for ideas, work and life.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 7.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Button(
+                        onClick = { onSelect("Chat") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                    ) {
+                        Text("Start chatting", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(7.dp))
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(14.dp))
+                    }
+                }
+                Spacer(Modifier.width(4.dp))
+                Surface(shape = RoundedCornerShape(22.dp), color = Color.White, modifier = Modifier.size(104.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Open chat", tint = Color.White, modifier = Modifier.size(19.dp))
+                        Image(
+                            painter = painterResource(id = R.drawable.anis_launcher),
+                            contentDescription = "ANIS ONE logo",
+                            modifier = Modifier.size(88.dp)
+                        )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("Explore AI tools", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            Text("View all", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            Column(Modifier.weight(1f)) {
+                Text("Explore AI tools", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Powerful tools, all in one place", color = Muted, fontSize = 11.sp)
+            }
+            Text("View all  ›", color = BrandRed, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { onSelect("Explore") })
         }
-        Spacer(Modifier.height(12.dp))
-
-        val tools = listOf(
-            Triple("Chat", "Instant AI answers", Icons.Default.ChatBubbleOutline),
-            Triple("Search", "Find answers on the web", Icons.Default.Search),
-            Triple("Deep Research", "Detailed sourced reports", Icons.Default.Insights),
-            Triple("Images", "Create AI images", Icons.Default.Image),
-            Triple("Files", "Understand your documents", Icons.Default.AttachFile),
-            Triple("Voice", "Speak with your AI", Icons.Default.Mic)
-        )
+        Spacer(Modifier.height(11.dp))
         tools.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { item ->
                     Surface(
-                        modifier = Modifier.weight(1f).height(88.dp).clickable { onSelect(item.first) },
-                        shape = RoundedCornerShape(17.dp),
+                        modifier = Modifier.weight(1f).height(91.dp).clickable { onSelect(item.first) },
+                        shape = RoundedCornerShape(16.dp),
                         color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Border)
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Border),
+                        shadowElevation = 1.dp
                     ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = SoftRed, modifier = Modifier.size(40.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(item.third, contentDescription = null, tint = BrandRed, modifier = Modifier.size(21.dp))
-                                }
+                        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(37.dp).background(SoftRed, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+                                Icon(item.third, contentDescription = null, tint = BrandRed, modifier = Modifier.size(20.dp))
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(9.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(item.first, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Text(item.first, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Spacer(Modifier.height(3.dp))
-                                Text(item.second, color = Muted, fontSize = 10.sp, lineHeight = 14.sp, maxLines = 2)
+                                Text(item.second, color = Muted, fontSize = 10.sp, lineHeight = 13.sp, maxLines = 2)
                             }
                         }
                     }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(9.dp))
         }
 
         Spacer(Modifier.height(10.dp))
         Surface(
             modifier = Modifier.fillMaxWidth().clickable { onSelect("Plans") },
             color = SoftRed,
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(16.dp)
         ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Star, contentDescription = null, tint = BrandRed, modifier = Modifier.size(27.dp))
-                Spacer(Modifier.width(12.dp))
+            Row(Modifier.padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = BrandRed, modifier = Modifier.size(25.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Unlock more with Premium", color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("Explore ANIS ONE plans and benefits", color = Muted, fontSize = 11.sp)
+                    Text("Unlock more with ANIS ONE Pro", color = Ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text("Explore plans and premium benefits", color = Muted, fontSize = 10.sp)
                 }
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = BrandRed)
             }
         }
 
-        Spacer(Modifier.height(24.dp))
-        Text("Special spaces", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-        Text("Tools for work, learning and everyday life", color = Muted, fontSize = 12.sp)
-        Spacer(Modifier.height(12.dp))
-        val modules = listOf("Learn", "Career", "Health", "Finance", "Business", "Life", "Connect", "Humanity", "Future")
-        modules.chunked(3).forEach { row ->
+        Spacer(Modifier.height(22.dp))
+        Text("Special spaces", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("Focused spaces for every part of life", color = Muted, fontSize = 11.sp)
+        Spacer(Modifier.height(11.dp))
+        spaces.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { name ->
+                row.forEach { item ->
                     Surface(
-                        modifier = Modifier.weight(1f).padding(bottom = 8.dp).clickable { onSelect(name) },
-                        color = Soft,
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.weight(1f).height(82.dp).padding(bottom = 7.dp).clickable { onSelect(item.first) },
+                        color = SoftRed,
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text(name, Modifier.padding(vertical = 13.dp, horizontal = 3.dp), color = Ink,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        Column(Modifier.fillMaxSize().padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Icon(item.second, contentDescription = null, tint = BrandRed, modifier = Modifier.size(21.dp))
+                            Spacer(Modifier.height(5.dp))
+                            Text(item.first, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(item.third, color = Muted, fontSize = 8.sp, maxLines = 1)
+                        }
                     }
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         BannerAd()
         Text("One Intelligence. Infinite Possibilities.", color = Muted, fontSize = 10.sp,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
