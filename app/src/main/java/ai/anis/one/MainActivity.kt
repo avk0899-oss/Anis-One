@@ -180,7 +180,7 @@ fun AnisOneApp() {
                 TopAppBar(
                     title = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Image(painter = painterResource(id = R.drawable.anis_launcher), contentDescription = "ANIS ONE logo", modifier = Modifier.size(38.dp))
+                            Image(painter = painterResource(id = R.drawable.anis_logo_foreground), contentDescription = "ANIS ONE red knot logo", modifier = Modifier.size(38.dp))
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text("ANIS ONE", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = BrandRed, letterSpacing = 0.2.sp)
