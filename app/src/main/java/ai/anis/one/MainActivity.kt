@@ -69,6 +69,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 // ANIS ONE visual system: signature red, deep navy, soft neutral surfaces.
+private const val ANIS_REWARDED_AD_UNIT_ID = "ca-app-pub-5972426963514709/7582515384"
+
 private val BrandRed = Color(0xFFE31837)
 private val BrandRedDark = Color(0xFFB91432)
 private val Ink = Color(0xFF202123)
