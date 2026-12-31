@@ -60,6 +60,9 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
+import com.google.android.ump.ConsentInformation
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
@@ -76,6 +79,7 @@ private const val ANIS_REWARDED_AD_UNIT_ID = "ca-app-pub-5972426963514709/758251
 private const val FREE_DAILY_AI_MESSAGES = 5
 private const val MAX_REWARDED_ADS_PER_DAY = 10
 private const val MESSAGES_PER_REWARDED_AD = 5
+private val adsConsentReady = mutableStateOf(false)
 
 private val BrandRed = Color(0xFFE31837)
 private val BrandRedDark = Color(0xFFB91432)
@@ -90,8 +94,23 @@ data class ChatLine(val text: String, val fromUser: Boolean)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        MobileAds.initialize(this)
         setContent { AnisOneApp() }
+        val consentInformation = UserMessagingPlatform.getConsentInformation(this)
+        val consentParameters = ConsentRequestParameters.Builder().build()
+        consentInformation.requestConsentInfoUpdate(
+            this,
+            consentParameters,
+            {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
+                    adsConsentReady.value = consentInformation.canRequestAds()
+                    if (adsConsentReady.value) MobileAds.initialize(this)
+                }
+            },
+            {
+                adsConsentReady.value = consentInformation.canRequestAds()
+                if (adsConsentReady.value) MobileAds.initialize(this)
+            }
+        )
     }
 }
 
@@ -552,9 +571,12 @@ private fun RewardedAdCard(
     var loading by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Watch a short video to earn 5 extra AI messages.") }
     var reloadKey by remember { mutableIntStateOf(0) }
+    val consentReady = adsConsentReady.value
 
-    LaunchedEffect(reloadKey) {
-        if (rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY && rewardedAd == null && !loading) {
+    LaunchedEffect(reloadKey, consentReady) {
+        if (!consentReady) {
+            status = "Ad privacy choices are being checked. Please wait."
+        } else if (rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY && rewardedAd == null && !loading) {
             loading = true
             RewardedAd.load(
                 context,
@@ -619,7 +641,7 @@ private fun RewardedAdCard(
                         }
                     }
                 },
-                enabled = rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY,
+                enabled = consentReady && rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY,
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
                 shape = RoundedCornerShape(12.dp)
@@ -636,6 +658,7 @@ private fun RewardedAdCard(
 @Composable
 private fun AnisBannerAd() {
     val context = LocalContext.current
+    if (!adsConsentReady.value) return
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -952,6 +975,18 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
             Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = BrandRed)
             Spacer(Modifier.width(8.dp))
             Text("Read ANIS ONE Privacy Policy", color = BrandRed)
+        }
+        TextButton(onClick = {
+            val activity = context as? Activity
+            if (activity != null) {
+                UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                    status = if (formError == null) "Privacy choices updated." else "Could not open privacy choices: ${formError.message}"
+                }
+            } else status = "Privacy settings are unavailable on this screen."
+        }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Tune, contentDescription = null, tint = BrandRed)
+            Spacer(Modifier.width(8.dp))
+            Text("Advertising privacy choices", color = BrandRed)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
