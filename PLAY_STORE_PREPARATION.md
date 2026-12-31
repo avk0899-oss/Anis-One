@@ -1,0 +1,49 @@
+# ANIS ONE — Play Store preparation
+
+Last reviewed: 2026-12-31
+
+## Public links
+- Website: https://avk0899-oss.github.io/Anis-One/
+- Privacy policy: https://avk0899-oss.github.io/Anis-One/privacy-policy.html
+- Account deletion: https://avk0899-oss.github.io/Anis-One/delete-account.html
+- Support: avk0899@gmail.com
+
+## Data practices observed in the Android source
+- Firebase Authentication: email address and Firebase UID for account creation/sign-in.
+- Firebase Cloud Firestore: a signed-in user's current chat document under users/{uid}/chats/current when cloud sync is used.
+- Local storage: chat history and app preferences in SharedPreferences; selected files are read after the user picks them.
+- AI/search: user prompts and selected document text are sent to the ANIS ONE Cloudflare Worker; the Worker may forward requests to Gemini, OpenAI, Tavily or NewsAPI depending on the feature.
+- Voice: Android speech-recognition intent is launched only after the user taps the microphone.
+- Ads: Google Mobile Ads SDK is included. SDK data handling must be checked against the exact SDK version and AdMob configuration.
+
+## Account deletion
+- Profile now has an in-app delete action. It deletes the known Firestore users/{uid}/chats/current document, users/{uid} document, then the Firebase Authentication account, and clears local anis_one preferences.
+- Firebase may require recent sign-in. If deletion fails for that reason, the user must sign in again and retry.
+- The external deletion page provides an email request route.
+- Before release, verify whether any additional user-linked Firestore collections, analytics, crash reporting, or provider-side retained data exist. This implementation only deletes the user document and current chat document observed in the current Android source.
+
+## Google Play Data safety — draft checklist, not a submitted declaration
+Confirm each answer against the final release build and actual provider settings:
+- Personal info: email address; user ID.
+- User content: chat messages and selected file text sent to AI providers.
+- App activity/diagnostics: confirm exact Google Mobile Ads SDK collection and any analytics/crash SDKs in the final dependency graph.
+- Data sharing: Firebase/Google, Cloudflare and feature-specific AI/search providers; AdMob processing.
+- Security: network requests use HTTPS; confirm Firestore security rules and Worker auth/rate limits before release.
+- Deletion: in-app account deletion and public deletion request URL are available in the current source, subject to successful build and verification.
+
+## Release blockers / manual checks
+1. Publish GitHub Pages and verify all three public URLs from a logged-out browser.
+2. Build and install the new APK; test sign-up, sign-in, cloud sync, deletion and re-registration.
+3. Confirm Firestore rules restrict each user to their own data. Verify all user-related collections before release.
+4. Implement and test Google UMP consent flow for EEA/UK/Swiss users where required, including Norway.
+5. Replace the test banner ad unit with a real production banner unit only after AdMob app setup and approval. Do not use live ads during development.
+6. Confirm AdMob account/app approval and actual ad serving in AdMob reports.
+7. Complete Play Console Data safety, Ads declaration, target audience/content rating, app access instructions, privacy policy and store listing.
+8. Run closed testing and meet the current Play Console account-specific requirements before production access.
+9. Perform security review, API cost/quota controls, backup and restore tests, and load testing. No 500K-user capacity is claimed or verified.
+
+## Important limitations
+- This document is a preparation worksheet, not legal advice and not a guarantee of Google Play approval.
+- The app's free/rewarded message counters are local preferences and are not authoritative server-side quotas.
+- Paid plan UI is not a working subscription; Google Play Billing is not integrated.
+- Admin screen is a role-gated preview, not a complete administration system.
