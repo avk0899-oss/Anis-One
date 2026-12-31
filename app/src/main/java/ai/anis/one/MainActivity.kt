@@ -80,6 +80,7 @@ private const val FREE_DAILY_AI_MESSAGES = 5
 private const val MAX_REWARDED_ADS_PER_DAY = 10
 private const val MESSAGES_PER_REWARDED_AD = 5
 private val adsConsentReady = mutableStateOf(false)
+private val adsPrivacyOptionsRequired = mutableStateOf(false)
 
 private val BrandRed = Color(0xFFE31837)
 private val BrandRedDark = Color(0xFFB91432)
@@ -103,11 +104,13 @@ class MainActivity : ComponentActivity() {
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) {
                     adsConsentReady.value = consentInformation.canRequestAds()
+                    adsPrivacyOptionsRequired.value = consentInformation.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
                     if (adsConsentReady.value) MobileAds.initialize(this)
                 }
             },
             {
                 adsConsentReady.value = consentInformation.canRequestAds()
+                adsPrivacyOptionsRequired.value = consentInformation.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
                 if (adsConsentReady.value) MobileAds.initialize(this)
             }
         )
@@ -1053,17 +1056,19 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
             Spacer(Modifier.width(8.dp))
             Text("Read ANIS ONE Privacy Policy", color = BrandRed)
         }
-        TextButton(onClick = {
-            val activity = context as? Activity
-            if (activity != null) {
-                UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-                    status = if (formError == null) "Privacy choices updated." else "Could not open privacy choices: ${formError.message}"
-                }
-            } else status = "Privacy settings are unavailable on this screen."
-        }, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Tune, contentDescription = null, tint = BrandRed)
-            Spacer(Modifier.width(8.dp))
-            Text("Advertising privacy choices", color = BrandRed)
+        if (adsPrivacyOptionsRequired.value) {
+            TextButton(onClick = {
+                val activity = context as? Activity
+                if (activity != null) {
+                    UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
+                        status = if (formError == null) "Privacy choices updated." else "Could not open privacy choices: ${formError.message}"
+                    }
+                } else status = "Privacy settings are unavailable on this screen."
+            }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Tune, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(8.dp))
+                Text("Advertising privacy choices", color = BrandRed)
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
