@@ -17,7 +17,7 @@ Depending on the features you use, ANIS ONE may handle:
 - **Files and text you choose to process:** content you explicitly select or provide for an AI feature may be processed to fulfil your request. Do not submit sensitive or confidential information unless you are comfortable sharing it with the relevant providers.
 - **Voice input:** if you choose voice typing, Android's speech recognition service processes audio to return text. The service may be Google or another provider configured on your device.
 - **Advertising data:** Google Mobile Ads SDK may collect device identifiers, IP address, ad interactions and diagnostics as described by Google. Personalization depends on applicable consent and device settings.
-- **Safety reports:** if you report an AI response, the selected response text, optional reason, Firebase user identifier and report timestamp are stored in Firestore so the developer can review the report.
+- **Safety reports:** if you report an AI response, the selected AI response text or AI image prompt, optional reason, Firebase user identifier and report timestamp are stored in Firestore so the developer can review the report.
 
 ## 2. How information is used
 
