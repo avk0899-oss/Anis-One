@@ -25,7 +25,7 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: anis-one-debug-signing-v1
-      - name: Prepare private Play upload key
+      - name: Prepare private release signing key
         env:
           ANDROID_UPLOAD_KEY_BASE64: ${{ secrets.ANDROID_UPLOAD_KEY_BASE64 }}
         run: |
@@ -34,28 +34,36 @@ jobs:
             echo "$ANDROID_UPLOAD_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks"
             echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/anis-one-signing/upload-keystore.jks" >> "$GITHUB_ENV"
           else
-            echo "::warning::No upload keystore configured. Release AAB will be unsigned and is not Play-uploadable."
+            echo "::warning::No private release key configured. Release APK/AAB will be unsigned and must not be distributed."
           fi
-      - name: Build APK and AAB
+      - name: Build debug APK, release APK and Play AAB
         env:
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: gradle assembleDebug bundleRelease
-      - name: Verify release AAB signing
+        run: gradle assembleDebug assembleRelease bundleRelease
+      - name: Verify release APK and AAB signing
         run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
           AAB=$(find app/build/outputs/bundle/release -name '*.aab' -print -quit)
-          if [ -z "$AAB" ]; then echo "AAB missing"; exit 1; fi
+          if [ -z "$APK" ] || [ -z "$AAB" ]; then echo "Release APK or AAB missing"; exit 1; fi
           if [ -n "$ANDROID_UPLOAD_KEYSTORE_PATH" ] && [ -f "$ANDROID_UPLOAD_KEYSTORE_PATH" ]; then
+            jarsigner -verify "$APK" >/dev/null
             jarsigner -verify "$AAB" >/dev/null
+            echo "Release APK signature verified."
             echo "Release AAB signature verified."
           else
-            echo "::warning::AAB exists but is unsigned; do not upload to Play Console."
+            echo "::warning::Release APK/AAB exists but is unsigned; do not upload or distribute."
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: anis-one-install-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: anis-one-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
