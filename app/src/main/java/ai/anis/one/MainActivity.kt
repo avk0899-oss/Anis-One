@@ -1205,6 +1205,12 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
                             try {
                                 val uid = current.uid
                                 db.collection("users").document(uid).collection("chats").document("current").delete().await()
+                                val reportSnapshot = db.collection("content_reports").whereEqualTo("uid", uid).get().await()
+                                if (!reportSnapshot.isEmpty) {
+                                    val reportBatch = db.batch()
+                                    reportSnapshot.documents.forEach { reportBatch.delete(it.reference) }
+                                    reportBatch.commit().await()
+                                }
                                 db.collection("users").document(uid).delete().await()
                                 current.delete().await()
                                 lines.clear()
