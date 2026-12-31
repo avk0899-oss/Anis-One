@@ -64,3 +64,8 @@ Do not submit this listing until the live URLs are checked in a logged-out brows
 ## Release signing and publication blockers
 
 The current workflow runs bundleRelease but the Gradle release build has no dedicated upload-key signing configuration. A Play Store AAB must be signed with a stable private upload key. Do not upload an unsigned bundle or use the publicly-known Android debug keystore as the production upload key. Configure a dedicated upload keystore and GitHub Actions secrets before the Play release build.
+
+
+## AI-generated content reporting
+
+In-app report controls are added to AI chat responses and generated images. Reports are stored in the Firestore `content_reports` collection with the signed-in user's UID, selected response text or image prompt, optional reason, timestamp and status. The updated `firestore.rules` permits authenticated users to submit and delete only their own reports and restricts review/update to Firebase users with the server-assigned `admin` custom claim. Before release, publish the current `firestore.rules` in Firebase Console, test both report buttons, confirm the reports appear in Firestore, and verify account deletion removes that user's reports. The developer must actively monitor and review reports; adding the UI alone does not establish ongoing moderation.
