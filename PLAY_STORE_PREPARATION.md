@@ -34,7 +34,7 @@ Confirm each answer against the final release build and actual provider settings
 ## Release blockers / manual checks
 1. Publish GitHub Pages and verify all three public URLs from a logged-out browser.
 2. Build and install the new APK; test sign-up, sign-in, cloud sync, deletion and re-registration.
-3. Confirm Firestore rules restrict each user to their own data. Verify all user-related collections before release.
+3. Publish the updated `firestore.rules` in Firebase Console → Firestore Database → Rules. The in-app deletion path requires the signed-in user to be allowed to delete only `users/{uid}` and their own `users/{uid}/chats/{chatId}` records. Then verify all user-related collections before release.
 4. Google UMP consent SDK and startup consent gate have been added. Test consent-required, consent-not-required, offline, and privacy-options paths on real devices, including an EEA/Norway test geography.
 5. Replace the test banner ad unit with a real production banner unit only after AdMob app setup and approval. Do not use live ads during development.
 6. Confirm AdMob account/app approval and actual ad serving in AdMob reports.
