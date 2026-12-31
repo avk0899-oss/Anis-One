@@ -1,14 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow an authenticated user to delete only their own account document.
-    // Other reads/writes remain denied unless explicitly allowed below.
+    // A signed-in user can delete only their own account document.
     match /users/{userId} {
       allow delete: if request.auth != null && request.auth.uid == userId;
       allow read, create, update: if false;
     }
 
-    // A user can access only their own current cloud chat data.
+    // A user can access only their own cloud chat data.
     match /users/{userId}/chats/{chatId} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow create, update: if request.auth != null
@@ -17,6 +16,27 @@ service cloud.firestore {
         && request.resource.data.messages is list
         && request.resource.data.messages.size() <= 300;
       allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Users may submit reports and read/delete only their own reports.
+    // Only an authenticated administrator may review or update any report.
+    match /content_reports/{reportId} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'content', 'reason', 'createdAt', 'status', 'source'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.content is string
+        && request.resource.data.content.size() > 0
+        && request.resource.data.content.size() <= 8000
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.createdAt is int
+        && request.resource.data.status == 'new'
+        && request.resource.data.source == 'ai_response';
+      allow read: if request.auth != null
+        && (request.auth.uid == resource.data.uid || request.auth.token.admin == true);
+      allow update: if request.auth != null && request.auth.token.admin == true;
+      allow delete: if request.auth != null
+        && (request.auth.uid == resource.data.uid || request.auth.token.admin == true);
     }
 
     // Deny all other documents and collections by default.
