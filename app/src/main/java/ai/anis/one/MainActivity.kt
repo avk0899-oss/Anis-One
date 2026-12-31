@@ -345,7 +345,7 @@ fun AnisOneApp() {
                     "Life" -> ModulePage("Life", "Organize goals, routines and everyday decisions.") { sendMessage(it) }
                     "Humanity" -> ModulePage("Humanity", "Explore ideas that support people, communities and a better future.") { sendMessage(it) }
                     "Future" -> ModulePage("Future", "Explore science, technology and emerging possibilities.") { sendMessage(it) }
-                    else -> HomePage(onSelect = { selectedPage = it })
+                    else -> HomePage(onSelect = { selectedPage = it }, bonusMessages = bonusMessages, rewardedAdsToday = rewardedAdsToday, onRewardEarned = { bonusMessages += MESSAGES_PER_REWARDED_AD; rewardedAdsToday += 1; modelPrefs.edit().putInt("bonus_messages", bonusMessages).putInt("rewarded_ads_today", rewardedAdsToday).apply() })
                 }
             }
         }
@@ -534,7 +534,7 @@ private fun HomePage(
                 }
             }
         }
-        BannerAd()
+        AnisBannerAd()
         Text("One Intelligence. Infinite Possibilities.", color = Muted, fontSize = 10.sp,
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -634,7 +634,7 @@ private fun RewardedAdCard(
 }
 
 @Composable
-private fun BannerAd() {
+private fun AnisBannerAd() {
     val context = LocalContext.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
