@@ -6,11 +6,11 @@ plugins {
 }
 android {
     namespace = "ai.anis.one"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "ai.anis.one"
         minSdk = 23
-        targetSdk = 35
+        targetSdk = 36
         // Increase on every GitHub Actions build so Android accepts in-place updates.
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
