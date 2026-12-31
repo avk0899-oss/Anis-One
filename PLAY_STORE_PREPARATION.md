@@ -47,3 +47,20 @@ Confirm each answer against the final release build and actual provider settings
 - The app's free/rewarded message counters are local preferences and are not authoritative server-side quotas.
 - Paid plan UI is not a working subscription; Google Play Billing is not integrated.
 - Admin screen is a role-gated preview, not a complete administration system.
+
+
+## Store listing draft (review before publishing)
+
+- App name: ANIS ONE
+- Suggested category: Productivity
+- Short description: An AI assistant for chat, web search, research and everyday tasks.
+- Full description: ANIS ONE brings AI chat, web search, deep research, news, file-assisted questions, voice input and AI image creation into one Android app. Use focused spaces for learning, careers, wellness information, finance planning, business ideas and everyday productivity. Sign in to sync supported chat history. Optional advertising may be shown. AI answers can be incomplete or incorrect; verify important information, especially health, legal and financial topics. Some advanced features and subscription options may not be available yet.
+- Support contact: avk0899@gmail.com
+- Privacy policy: https://avk0899-oss.github.io/Anis-One/privacy-policy.html
+- Account deletion: https://avk0899-oss.github.io/Anis-One/delete-account.html
+
+Do not submit this listing until the live URLs are checked in a logged-out browser, the exact final app behavior is tested, and the Data safety form is completed from the actual SDK/network behavior. The app currently has no Google Play Billing implementation; the displayed Premium/Pro cards are informational and must not be described as purchasable subscriptions.
+
+## Release signing and publication blockers
+
+The current workflow runs bundleRelease but the Gradle release build has no dedicated upload-key signing configuration. A Play Store AAB must be signed with a stable private upload key. Do not upload an unsigned bundle or use the publicly-known Android debug keystore as the production upload key. Configure a dedicated upload keystore and GitHub Actions secrets before the Play release build.
