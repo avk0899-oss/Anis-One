@@ -787,6 +787,11 @@ private fun MenuPage(onSelect: (String) -> Unit) {
 @Composable
 private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String, onModelChange: (String) -> Unit, onSuggestion: (String) -> Unit) {
     val context = LocalContext.current
+    val reportScope = rememberCoroutineScope()
+    var reportTarget by remember { mutableStateOf<String?>(null) }
+    var reportReason by remember { mutableStateOf("") }
+    var reportSending by remember { mutableStateOf(false) }
+    var reportMessage by remember { mutableStateOf("") }
     var ttsReady by remember { mutableStateOf(false) }
     val tts = remember {
         TextToSpeech(context) { status -> ttsReady = status == TextToSpeech.SUCCESS }
@@ -803,44 +808,116 @@ private fun ChatPage(lines: List<ChatLine>, busy: Boolean, selectedModel: String
             }
         }
         if (lines.isEmpty()) {
-        Column(Modifier.fillMaxSize().background(Soft).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            AnisLogo(58)
-            Spacer(Modifier.height(18.dp))
-            Text("How can I help you today?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
-            Text("Ask, explore or create with ANIS ONE.", color = Muted, fontSize = 13.sp)
-            Spacer(Modifier.height(22.dp))
-            listOf("Explain a difficult topic", "Help me write something", "Research a new idea").forEach { suggestion ->
-                Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onSuggestion(suggestion) }, color = Soft, shape = RoundedCornerShape(14.dp)) {
-                    Text(suggestion, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp)
+            Column(Modifier.fillMaxSize().background(Soft).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                AnisLogo(58)
+                Spacer(Modifier.height(18.dp))
+                Text("How can I help you today?", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Ask, explore or create with ANIS ONE.", color = Muted, fontSize = 13.sp)
+                Spacer(Modifier.height(22.dp))
+                listOf("Explain a difficult topic", "Help me write something", "Research a new idea").forEach { suggestion ->
+                    Surface(Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onSuggestion(suggestion) }, color = Soft, shape = RoundedCornerShape(14.dp)) {
+                        Text(suggestion, Modifier.padding(15.dp), color = Ink, fontSize = 13.sp)
+                    }
                 }
             }
-        }
-    } else {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            lines.forEach { line ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start) {
-                    Surface(color = if (line.fromUser) SoftRed else Color.White, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (line.fromUser) 5.dp else 18.dp, bottomStart = if (line.fromUser) 18.dp else 5.dp), border = if (line.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp, Border), modifier = Modifier.widthIn(max = 320.dp)) {
-                        Column(Modifier.padding(14.dp)) {
-                            Text(line.text, color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
-                            if (!line.fromUser) {
-                                TextButton(
-                                    onClick = { if (ttsReady) tts.speak(line.text, TextToSpeech.QUEUE_FLUSH, null, "anis_reply") },
-                                    enabled = ttsReady,
-                                    contentPadding = PaddingValues(top = 4.dp)
-                                ) {
-                                    Icon(Icons.Default.VolumeUp, contentDescription = "Read aloud", modifier = Modifier.size(16.dp), tint = BrandRed)
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Read aloud", fontSize = 11.sp, color = BrandRed)
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                lines.forEach { line ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (line.fromUser) Arrangement.End else Arrangement.Start) {
+                        Surface(color = if (line.fromUser) SoftRed else Color.White, shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = if (line.fromUser) 5.dp else 18.dp, bottomStart = if (line.fromUser) 18.dp else 5.dp), border = if (line.fromUser) null else androidx.compose.foundation.BorderStroke(1.dp, Border), modifier = Modifier.widthIn(max = 320.dp)) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(line.text, color = Ink, lineHeight = 22.sp, fontSize = 14.sp)
+                                if (!line.fromUser) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(
+                                            onClick = { if (ttsReady) tts.speak(line.text, TextToSpeech.QUEUE_FLUSH, null, "anis_reply") },
+                                            enabled = ttsReady,
+                                            contentPadding = PaddingValues(top = 4.dp)
+                                        ) {
+                                            Icon(Icons.Default.VolumeUp, contentDescription = "Read aloud", modifier = Modifier.size(16.dp), tint = BrandRed)
+                                            Spacer(Modifier.width(5.dp))
+                                            Text("Read aloud", fontSize = 11.sp, color = BrandRed)
+                                        }
+                                        TextButton(
+                                            onClick = {
+                                                reportTarget = line.text
+                                                reportReason = ""
+                                                reportMessage = ""
+                                            },
+                                            contentPadding = PaddingValues(top = 4.dp)
+                                        ) {
+                                            Icon(Icons.Default.Flag, contentDescription = "Report AI response", modifier = Modifier.size(15.dp), tint = BrandRed)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Report", fontSize = 11.sp, color = BrandRed)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.height(12.dp))
+                if (busy) Text("ANIS ONE is thinking...", color = BrandRed, fontSize = 12.sp)
+                if (reportMessage.isNotBlank()) Text(reportMessage, color = if (reportMessage.startsWith("Report sent")) Color(0xFF188038) else BrandRed, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp))
             }
-            if (busy) Text("ANIS ONE is thinking...", color = BrandRed, fontSize = 12.sp)
         }
-        }
+    }
+    if (reportTarget != null) {
+        AlertDialog(
+            onDismissRequest = { if (!reportSending) reportTarget = null },
+            title = { Text("Report AI response") },
+            text = {
+                Column {
+                    Text("Tell us why this response may be harmful, offensive or incorrect.", color = Muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(reportTarget.orEmpty().take(500), color = Ink, fontSize = 12.sp, maxLines = 5)
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedTextField(
+                        value = reportReason,
+                        onValueChange = { if (it.length <= 500) reportReason = it },
+                        label = { Text("Reason (optional)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    Text("The selected AI response and your optional reason will be sent securely for safety review.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !reportSending, onClick = {
+                    val user = FirebaseAuth.getInstance().currentUser
+                    if (user == null) {
+                        reportMessage = "Please sign in before submitting a report."
+                        reportTarget = null
+                    } else {
+                        reportSending = true
+                        reportScope.launch {
+                            try {
+                                FirebaseFirestore.getInstance().collection("content_reports").add(
+                                    mapOf(
+                                        "uid" to user.uid,
+                                        "content" to reportTarget.orEmpty().take(8000),
+                                        "reason" to reportReason.trim(),
+                                        "createdAt" to System.currentTimeMillis(),
+                                        "status" to "new",
+                                        "source" to "ai_response"
+                                    )
+                                ).await()
+                                reportMessage = "Report sent. Thank you for helping keep ANIS ONE safe."
+                                reportTarget = null
+                            } catch (e: Exception) {
+                                reportMessage = "Report could not be sent. Please try again."
+                            } finally {
+                                reportSending = false
+                            }
+                        }
+                    }
+                }) { Text(if (reportSending) "Sending..." else "Submit report", color = BrandRed) }
+            },
+            dismissButton = {
+                TextButton(enabled = !reportSending, onClick = { reportTarget = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
