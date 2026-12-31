@@ -63,7 +63,7 @@ Do not submit this listing until the live URLs are checked in a logged-out brows
 
 ## Release signing and publication blockers
 
-The current workflow runs bundleRelease but the Gradle release build has no dedicated upload-key signing configuration. A Play Store AAB must be signed with a stable private upload key. Do not upload an unsigned bundle or use the publicly-known Android debug keystore as the production upload key. Configure a dedicated upload keystore and GitHub Actions secrets before the Play release build.
+The Gradle release build now supports a dedicated upload-key signing configuration, and the GitHub Actions workflow can load it from encrypted repository secrets. However, no private upload keystore or secrets have been confirmed as configured. Until all four secrets are added and the workflow reports “Release AAB signature verified”, any generated AAB must be treated as unsigned and must not be uploaded to Google Play.
 
 
 ## AI-generated content reporting
