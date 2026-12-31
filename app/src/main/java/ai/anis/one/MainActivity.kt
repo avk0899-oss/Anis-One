@@ -892,6 +892,8 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var createAccount by remember { mutableStateOf(false) }
@@ -946,6 +948,11 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         SectionHeading("ACCOUNT", "Your Profile")
+        TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://avk0899-oss.github.io/Anis-One/privacy-policy.html"))) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.PrivacyTip, contentDescription = null, tint = BrandRed)
+            Spacer(Modifier.width(8.dp))
+            Text("Read ANIS ONE Privacy Policy", color = BrandRed)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(58.dp).background(Color(0xFFFFE9ED), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Person, contentDescription = null, tint = BrandRed, modifier = Modifier.size(30.dp))
@@ -1053,6 +1060,12 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
                 userEmail = ""
                 status = "Signed out."
             }, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { showDeleteConfirm = true }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.outlinedButtonColors(contentColor = BrandRed)) {
+                Icon(Icons.Default.DeleteForever, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Delete account and cloud data")
+            }
         }
         if (status.isNotBlank()) Text(status, color = if (status.contains("success", true) || status.contains("saved", true) || status.contains("restored", true)) Color(0xFF188038) else BrandRed, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(16.dp))
@@ -1060,7 +1073,45 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
             Text(it, Modifier.fillMaxWidth().padding(vertical = 14.dp), color = Ink)
             HorizontalDivider(color = Border)
         }
-        Text("Cloud history is private to the signed-in account. Enable Email/Password in Firebase Authentication and create a Firestore database before using sync.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+        Text("Cloud history is private to the signed-in account. Account deletion removes the ANIS ONE Firebase account and the app's current cloud chat record. Google and other providers may retain data under their own policies.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showDeleteConfirm = false },
+            title = { Text("Delete ANIS ONE account?") },
+            text = { Text("This permanently deletes your Firebase account and ANIS ONE cloud chat record. This action cannot be undone. You may need to sign in again recently before deletion can complete.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    val current = auth.currentUser
+                    if (current == null) {
+                        showDeleteConfirm = false
+                        userEmail = ""
+                        status = "You are already signed out."
+                    } else {
+                        busy = true
+                        scope.launch {
+                            try {
+                                val uid = current.uid
+                                db.collection("users").document(uid).collection("chats").document("current").delete().await()
+                                db.collection("users").document(uid).delete().await()
+                                current.delete().await()
+                                lines.clear()
+                                context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                userEmail = ""
+                                password = ""
+                                status = "Your ANIS ONE account and app cloud chat record were deleted."
+                            } catch (e: Exception) {
+                                status = "Account deletion could not finish. Please sign in again and retry. ${e.message ?: ""}"
+                            } finally {
+                                busy = false
+                                showDeleteConfirm = false
+                            }
+                        }
+                    }
+                }) { Text(if (busy) "Deleting..." else "Delete permanently", color = BrandRed) }
+            },
+            dismissButton = { TextButton(enabled = !busy, onClick = { showDeleteConfirm = false }) { Text("Cancel") } }
+        )
     }
 }
 
