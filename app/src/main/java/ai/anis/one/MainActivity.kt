@@ -60,6 +60,9 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONArray
@@ -70,6 +73,9 @@ import kotlin.math.sin
 
 // ANIS ONE visual system: signature red, deep navy, soft neutral surfaces.
 private const val ANIS_REWARDED_AD_UNIT_ID = "ca-app-pub-5972426963514709/7582515384"
+private const val FREE_DAILY_AI_MESSAGES = 5
+private const val MAX_REWARDED_ADS_PER_DAY = 10
+private const val MESSAGES_PER_REWARDED_AD = 5
 
 private val BrandRed = Color(0xFFE31837)
 private val BrandRedDark = Color(0xFFB91432)
@@ -96,6 +102,16 @@ fun AnisOneApp() {
     val context = LocalContext.current
     val modelPrefs = remember { context.getSharedPreferences("anis_one", android.content.Context.MODE_PRIVATE) }
     var selectedModel by remember { mutableStateOf(modelPrefs.getString("selected_model", "Gemini") ?: "Gemini") }
+    val usageDay = remember { java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date()) }
+    LaunchedEffect(Unit) {
+        if (modelPrefs.getString("usage_day", "") != usageDay) {
+            modelPrefs.edit().putString("usage_day", usageDay)
+                .putInt("free_messages_used", 0).putInt("rewarded_ads_today", 0).apply()
+        }
+    }
+    var freeMessagesUsed by remember { mutableIntStateOf(if (modelPrefs.getString("usage_day", "") == usageDay) modelPrefs.getInt("free_messages_used", 0) else 0) }
+    var bonusMessages by remember { mutableIntStateOf(modelPrefs.getInt("bonus_messages", 0)) }
+    var rewardedAdsToday by remember { mutableIntStateOf(if (modelPrefs.getString("usage_day", "") == usageDay) modelPrefs.getInt("rewarded_ads_today", 0) else 0) }
     var busy by remember { mutableStateOf(false) }
     var selectedPage by remember { mutableStateOf("Home") }
     val lines = remember {
@@ -134,6 +150,12 @@ fun AnisOneApp() {
             selectedPage = "Profile"
             return
         }
+        if (freeMessagesUsed >= FREE_DAILY_AI_MESSAGES && bonusMessages <= 0) {
+            lines.add(ChatLine("Your 5 free AI messages for today are used. Go to Home and choose “Watch a rewarded video” to earn 5 extra messages.", false))
+            selectedPage = "Home"
+            return
+        }
+        val useBonusMessage = freeMessagesUsed >= FREE_DAILY_AI_MESSAGES
         lines.add(ChatLine(question, true))
         input = ""
         selectedPage = "Chat"
@@ -141,6 +163,13 @@ fun AnisOneApp() {
         scope.launch {
             try {
                 lines.add(ChatLine(AnisApi.sendMessage(question, model), false))
+                if (useBonusMessage) {
+                    bonusMessages = (bonusMessages - 1).coerceAtLeast(0)
+                    modelPrefs.edit().putInt("bonus_messages", bonusMessages).apply()
+                } else {
+                    freeMessagesUsed += 1
+                    modelPrefs.edit().putString("usage_day", usageDay).putInt("free_messages_used", freeMessagesUsed).apply()
+                }
             } catch (e: Exception) {
                 lines.add(ChatLine("ANIS ONE could not get a response. ${e.message ?: "Please check your internet connection and try again."}", false))
             } finally {
@@ -279,7 +308,17 @@ fun AnisOneApp() {
             Column(Modifier.fillMaxSize().padding(padding)) {
                 when (selectedPage) {
                     "Menu" -> MenuPage(onSelect = { selectedPage = it })
-                    "Home" -> HomePage(onSelect = { selectedPage = it })
+                    "Home" -> HomePage(
+                        onSelect = { selectedPage = it },
+                        bonusMessages = bonusMessages,
+                        rewardedAdsToday = rewardedAdsToday,
+                        onRewardEarned = {
+                            bonusMessages += MESSAGES_PER_REWARDED_AD
+                            rewardedAdsToday += 1
+                            modelPrefs.edit().putInt("bonus_messages", bonusMessages)
+                                .putInt("rewarded_ads_today", rewardedAdsToday).apply()
+                        }
+                    )
                     "Chat" -> ChatPage(lines, busy, selectedModel, { model ->
                         selectedModel = model
                         modelPrefs.edit().putString("selected_model", model).apply()
@@ -342,7 +381,12 @@ private fun AnisLogo(size: Int) {
 }
 
 @Composable
-private fun HomePage(onSelect: (String) -> Unit) {
+private fun HomePage(
+    onSelect: (String) -> Unit,
+    bonusMessages: Int,
+    rewardedAdsToday: Int,
+    onRewardEarned: () -> Unit
+) {
     val tools = listOf(
         Triple("Chat", "Instant AI answers", Icons.Default.ChatBubbleOutline),
         Triple("Search", "Find answers on the web", Icons.Default.Search),
@@ -407,6 +451,12 @@ private fun HomePage(onSelect: (String) -> Unit) {
             }
         }
 
+        Spacer(Modifier.height(16.dp))
+        RewardedAdCard(
+            bonusMessages = bonusMessages,
+            rewardedAdsToday = rewardedAdsToday,
+            onRewardEarned = onRewardEarned
+        )
         Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -490,6 +540,99 @@ private fun HomePage(onSelect: (String) -> Unit) {
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
+@Composable
+private fun RewardedAdCard(
+    bonusMessages: Int,
+    rewardedAdsToday: Int,
+    onRewardEarned: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+    var rewardedAd by remember { mutableStateOf<RewardedAd?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Watch a short video to earn 5 extra AI messages.") }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        if (rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY && rewardedAd == null && !loading) {
+            loading = true
+            RewardedAd.load(
+                context,
+                ANIS_REWARDED_AD_UNIT_ID,
+                AdRequest.Builder().build(),
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        rewardedAd = ad
+                        loading = false
+                        status = "Ready when you are. Reward is granted after the video completes."
+                    }
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        rewardedAd = null
+                        loading = false
+                        status = "No video is available right now. Please try again later."
+                    }
+                }
+            )
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = SoftRed,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD5DE))
+    ) {
+        Column(Modifier.padding(15.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.OndemandVideo, contentDescription = null, tint = BrandRed)
+                Spacer(Modifier.width(8.dp))
+                Text("Earn extra AI messages", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            Text("Bonus balance: $bonusMessages messages", color = BrandRedDark, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(top = 7.dp))
+            Text("Rewarded videos today: $rewardedAdsToday / $MAX_REWARDED_ADS_PER_DAY", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+            Text(status, color = Muted, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 7.dp))
+            Button(
+                onClick = {
+                    val ad = rewardedAd
+                    if (activity == null) {
+                        status = "Unable to open the video on this screen."
+                    } else if (rewardedAdsToday >= MAX_REWARDED_ADS_PER_DAY) {
+                        status = "You have reached today's rewarded video limit."
+                    } else if (ad == null) {
+                        status = if (loading) "Video is loading. Please wait a moment." else "No video is ready. Please try again shortly."
+                        if (!loading) reloadKey += 1
+                    } else {
+                        rewardedAd = null
+                        ad.fullScreenContentCallback = object : com.google.android.gms.ads.FullScreenContentCallback() {
+                            override fun onAdDismissedFullScreenContent() {
+                                status = "Thanks for watching. A new video may become available shortly."
+                                reloadKey += 1
+                            }
+                            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                                status = "The video could not be shown. Please try again."
+                                reloadKey += 1
+                            }
+                        }
+                        ad.show(activity) {
+                            onRewardEarned()
+                            status = "Reward added: 5 extra AI messages."
+                        }
+                    }
+                },
+                enabled = rewardedAdsToday < MAX_REWARDED_ADS_PER_DAY,
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandRed),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
+                Spacer(Modifier.width(7.dp))
+                Text(if (rewardedAdsToday >= MAX_REWARDED_ADS_PER_DAY) "Daily video limit reached" else "Watch video • Get 5 messages")
+            }
+            Text("Optional. You earn the reward only after the ad provider confirms completion. Never tap ads to earn rewards.", color = Muted, fontSize = 9.sp, lineHeight = 13.sp, modifier = Modifier.padding(top = 7.dp))
+        }
+    }
+}
+
 @Composable
 private fun BannerAd() {
     val context = LocalContext.current
