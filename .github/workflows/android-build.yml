@@ -20,22 +20,43 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
-      # Keep the same debug signing certificate across GitHub-hosted runners.
-      # Android requires an identical signing certificate for in-place updates.
       - name: Restore persistent debug signing key
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: anis-one-debug-signing-v1
+      - name: Prepare private Play upload key
+        env:
+          ANDROID_UPLOAD_KEY_BASE64: ${{ secrets.ANDROID_UPLOAD_KEY_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_UPLOAD_KEY_BASE64" ]; then
+            mkdir -p "$RUNNER_TEMP/anis-one-signing"
+            echo "$ANDROID_UPLOAD_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks"
+            echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/anis-one-signing/upload-keystore.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No upload keystore configured. Release AAB will be unsigned and is not Play-uploadable."
+          fi
       - name: Build APK and AAB
+        env:
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: gradle assembleDebug bundleRelease
-      # Phone installation download: APK only, not the much larger AAB.
+      - name: Verify release AAB signing
+        run: |
+          AAB=$(find app/build/outputs/bundle/release -name '*.aab' -print -quit)
+          if [ -z "$AAB" ]; then echo "AAB missing"; exit 1; fi
+          if [ -n "$ANDROID_UPLOAD_KEYSTORE_PATH" ] && [ -f "$ANDROID_UPLOAD_KEYSTORE_PATH" ]; then
+            jarsigner -verify "$AAB" >/dev/null
+            echo "Release AAB signature verified."
+          else
+            echo "::warning::AAB exists but is unsigned; do not upload to Play Console."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: anis-one-install-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-      # Separate Play Store package; users installing directly do not need it.
       - uses: actions/upload-artifact@v4
         with:
           name: anis-one-play-store-aab
