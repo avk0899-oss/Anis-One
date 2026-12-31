@@ -1212,9 +1212,11 @@ private fun ProfilePage(lines: MutableList<ChatLine>) {
                                 db.collection("users").document(uid).collection("chats").document("current").delete().await()
                                 val reportSnapshot = db.collection("content_reports").whereEqualTo("uid", uid).get().await()
                                 if (!reportSnapshot.isEmpty) {
-                                    val reportBatch = db.batch()
-                                    reportSnapshot.documents.forEach { reportBatch.delete(it.reference) }
-                                    reportBatch.commit().await()
+                                    reportSnapshot.documents.chunked(450).forEach { reportChunk ->
+                                        val reportBatch = db.batch()
+                                        reportChunk.forEach { reportBatch.delete(it.reference) }
+                                        reportBatch.commit().await()
+                                    }
                                 }
                                 db.collection("users").document(uid).delete().await()
                                 current.delete().await()
