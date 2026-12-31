@@ -69,3 +69,33 @@ The current workflow runs bundleRelease but the Gradle release build has no dedi
 ## AI-generated content reporting
 
 In-app report controls are added to AI chat responses and generated images. Reports are stored in the Firestore `content_reports` collection with the signed-in user's UID, selected response text or image prompt, optional reason, timestamp and status. The updated `firestore.rules` permits authenticated users to submit and delete only their own reports and restricts review/update to Firebase users with the server-assigned `admin` custom claim. Before release, publish the current `firestore.rules` in Firebase Console, test both report buttons, confirm the reports appear in Firestore, and verify account deletion removes that user's reports. The developer must actively monitor and review reports; adding the UI alone does not establish ongoing moderation.
+
+
+## Secure upload-key configuration (required before Play upload)
+
+The Android build now supports a dedicated private upload key through encrypted GitHub Actions secrets. It intentionally does not generate, print, or commit a private key automatically.
+
+Create an RSA upload keystore (2048 bits or stronger) in a trusted local environment and keep a secure offline backup. Never use the Android debug keystore, commit a .jks file, paste passwords into chat, or put private key material in source code.
+
+Add these four repository Actions secrets under Settings → Secrets and variables → Actions:
+- ANDROID_UPLOAD_KEY_BASE64: base64 encoding of the complete .jks file (single-line value).
+- ANDROID_UPLOAD_KEYSTORE_PASSWORD: keystore password.
+- ANDROID_UPLOAD_KEY_ALIAS: alias inside the keystore.
+- ANDROID_UPLOAD_KEY_PASSWORD: private-key password.
+
+The workflow decodes the keystore into the temporary runner directory and Gradle signs the release AAB when all values are present. If they are absent, the workflow still builds an unsigned AAB and emits a warning; that file is for build verification only and must not be uploaded to Google Play. After configuring secrets, run the Android Build workflow again and check the “Verify release AAB signing” step for “Release AAB signature verified.”
+
+A keystore can be created with Java keytool:
+```sh
+keytool -genkeypair -v -keystore anis-one-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias anis-one-upload
+base64 -w 0 anis-one-upload.jks
+```
+Save the resulting base64 string and passwords only in the GitHub Actions secret fields. Do not send them in chat.
+
+## Store graphic assets
+
+The launcher icon currently in the Android source is a vector XML resource, not a confirmed Play Store 512×512 PNG. The repository does not currently contain a verified 1024×500 feature graphic or a final screenshot set. These must be created and uploaded to the Play Console listing before submission.
+
+## Checks that require owner-side access
+
+The GitHub connector cannot publish Firebase Firestore rules, inspect private GitHub Actions secrets, create a Play Console developer account, complete identity verification, or confirm AdMob account approval. These are owner-console actions. Do not treat source code or a successful CI build as proof that these external settings are live.
