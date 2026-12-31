@@ -1630,6 +1630,10 @@ private fun ImageStudioPage() {
     var imageData by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var showImageReport by remember { mutableStateOf(false) }
+    var imageReportReason by remember { mutableStateOf("") }
+    var imageReportSending by remember { mutableStateOf(false) }
+    var imageReportStatus by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         SectionHeading("CREATE", "AI Image Studio")
@@ -1637,7 +1641,7 @@ private fun ImageStudioPage() {
         Spacer(Modifier.height(14.dp))
         BasicTextField(value = prompt, onValueChange = { prompt = it }, modifier = Modifier.fillMaxWidth().background(Soft, RoundedCornerShape(15.dp)).padding(15.dp), minLines = 3, maxLines = 6, decorationBox = { inner -> if (prompt.isEmpty()) Text("A cinematic mountain landscape at sunrise...", color = Muted); inner() })
         Spacer(Modifier.height(12.dp))
-        Button(onClick = { if (prompt.isNotBlank() && !busy) { busy = true; error = ""; imageData = ""; scope.launch { try { imageData = AnisApi.generateImage(prompt.trim()) } catch (e: Exception) { error = e.message ?: "Image generation failed." } finally { busy = false } } } }, enabled = prompt.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
+        Button(onClick = { if (prompt.isNotBlank() && !busy) { busy = true; error = ""; imageData = ""; imageReportStatus = ""; scope.launch { try { imageData = AnisApi.generateImage(prompt.trim()) } catch (e: Exception) { error = e.message ?: "Image generation failed." } finally { busy = false } } } }, enabled = prompt.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = BrandRed)) {
             if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
             Text(if (busy) "Creating image..." else "Generate image")
@@ -1646,9 +1650,63 @@ private fun ImageStudioPage() {
         if (imageData.isNotBlank()) {
             val bytes = remember(imageData) { Base64.decode(imageData, Base64.DEFAULT) }
             val bitmap = remember(bytes) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }
-            if (bitmap != null) Image(bitmap.asImageBitmap(), contentDescription = "Generated image", modifier = Modifier.fillMaxWidth().padding(top = 16.dp), contentScale = ContentScale.Fit)
+            if (bitmap != null) {
+                Image(bitmap.asImageBitmap(), contentDescription = "Generated image", modifier = Modifier.fillMaxWidth().padding(top = 16.dp), contentScale = ContentScale.Fit)
+                OutlinedButton(onClick = { imageReportReason = ""; showImageReport = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Icon(Icons.Default.Flag, contentDescription = null, tint = BrandRed)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Report this image", color = BrandRed)
+                }
+            }
         }
+        if (imageReportStatus.isNotBlank()) Text(imageReportStatus, color = if (imageReportStatus.startsWith("Report sent")) Color(0xFF188038) else BrandRed, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
         Text("Image generation may use paid API credits.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 12.dp))
+    }
+    if (showImageReport) {
+        AlertDialog(
+            onDismissRequest = { if (!imageReportSending) showImageReport = false },
+            title = { Text("Report generated image") },
+            text = {
+                Column {
+                    Text("Tell us why this AI-generated image may be harmful, offensive or misleading.", color = Muted, fontSize = 13.sp)
+                    Text("Prompt: ${prompt.take(350)}", color = Ink, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                    OutlinedTextField(value = imageReportReason, onValueChange = { if (it.length <= 500) imageReportReason = it }, label = { Text("Reason (optional)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 4)
+                    Text("The image prompt and your optional reason will be sent for safety review.", color = Muted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !imageReportSending, onClick = {
+                    val user = FirebaseAuth.getInstance().currentUser
+                    if (user == null) {
+                        imageReportStatus = "Please sign in before submitting a report."
+                        showImageReport = false
+                    } else {
+                        imageReportSending = true
+                        scope.launch {
+                            try {
+                                FirebaseFirestore.getInstance().collection("content_reports").add(
+                                    mapOf(
+                                        "uid" to user.uid,
+                                        "content" to "AI image prompt: ${prompt.trim()}".take(8000),
+                                        "reason" to imageReportReason.trim(),
+                                        "createdAt" to System.currentTimeMillis(),
+                                        "status" to "new",
+                                        "source" to "ai_image"
+                                    )
+                                ).await()
+                                imageReportStatus = "Report sent. Thank you for helping keep ANIS ONE safe."
+                                showImageReport = false
+                            } catch (e: Exception) {
+                                imageReportStatus = "Report could not be sent. Please try again."
+                            } finally {
+                                imageReportSending = false
+                            }
+                        }
+                    }
+                }) { Text(if (imageReportSending) "Sending..." else "Submit report", color = BrandRed) }
+            },
+            dismissButton = { TextButton(enabled = !imageReportSending, onClick = { showImageReport = false }) { Text("Cancel") } }
+        )
     }
 }
 
