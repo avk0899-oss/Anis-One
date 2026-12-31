@@ -1,6 +1,6 @@
 # ANIS ONE — Play Store preparation
 
-Last reviewed: 2026-12-31
+Last reviewed: 2026-12-31\n\n## Current Android target\n- compileSdk 36 and targetSdk 36 (Android 16), required for new Play app submissions from August 31, 2026.
 
 ## Public links
 - Website: https://avk0899-oss.github.io/Anis-One/
@@ -35,7 +35,7 @@ Confirm each answer against the final release build and actual provider settings
 1. Publish GitHub Pages and verify all three public URLs from a logged-out browser.
 2. Build and install the new APK; test sign-up, sign-in, cloud sync, deletion and re-registration.
 3. Confirm Firestore rules restrict each user to their own data. Verify all user-related collections before release.
-4. Implement and test Google UMP consent flow for EEA/UK/Swiss users where required, including Norway.
+4. Google UMP consent SDK and startup consent gate have been added. Test consent-required, consent-not-required, offline, and privacy-options paths on real devices, including an EEA/Norway test geography.
 5. Replace the test banner ad unit with a real production banner unit only after AdMob app setup and approval. Do not use live ads during development.
 6. Confirm AdMob account/app approval and actual ad serving in AdMob reports.
 7. Complete Play Console Data safety, Ads declaration, target audience/content rating, app access instructions, privacy policy and store listing.
