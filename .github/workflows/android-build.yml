@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: anis-one-android-build
+  group: anis-one-android-build-final
   cancel-in-progress: false
 jobs:
   build:
