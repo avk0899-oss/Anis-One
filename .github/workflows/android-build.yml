@@ -25,47 +25,69 @@ jobs:
         with:
           path: ~/.android/debug.keystore
           key: anis-one-debug-signing-v1
-      - name: Prepare private release signing key
+      - name: Prepare and validate private release signing key
+        id: signing
         env:
           ANDROID_UPLOAD_KEY_BASE64: ${{ secrets.ANDROID_UPLOAD_KEY_BASE64 }}
+          ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        shell: bash
         run: |
-          if [ -n "$ANDROID_UPLOAD_KEY_BASE64" ]; then
-            mkdir -p "$RUNNER_TEMP/anis-one-signing"
-            echo "$ANDROID_UPLOAD_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks"
-            echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/anis-one-signing/upload-keystore.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::No private release key configured. Release APK/AAB will be unsigned and must not be distributed."
+          values=( "$ANDROID_UPLOAD_KEY_BASE64" "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" "$ANDROID_UPLOAD_KEY_ALIAS" "$ANDROID_UPLOAD_KEY_PASSWORD" )
+          present=0
+          for value in "${values[@]}"; do
+            if [ -n "$value" ]; then present=$((present + 1)); fi
+          done
+          if [ "$present" -eq 0 ]; then
+            echo "release_signing_ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets are not configured. Only the install/debug APK will be published as an artifact."
+            exit 0
           fi
-      - name: Build debug APK, release APK and Play AAB
+          if [ "$present" -ne 4 ]; then
+            echo "All four release signing secrets must be configured together." >&2
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/anis-one-signing"
+          echo "$ANDROID_UPLOAD_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks"
+          test -s "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks"
+          keytool -list -keystore "$RUNNER_TEMP/anis-one-signing/upload-keystore.jks" -storepass "$ANDROID_UPLOAD_KEYSTORE_PASSWORD" -alias "$ANDROID_UPLOAD_KEY_ALIAS" >/dev/null
+          echo "ANDROID_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/anis-one-signing/upload-keystore.jks" >> "$GITHUB_ENV"
+          echo "release_signing_ready=true" >> "$GITHUB_OUTPUT"
+      - name: Build debug APK
+        run: gradle assembleDebug
+      - name: Build signed release APK and Play AAB
+        if: steps.signing.outputs.release_signing_ready == 'true'
         env:
           ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: gradle assembleDebug assembleRelease bundleRelease
-      - name: Verify release APK and AAB signing
+        run: gradle assembleRelease bundleRelease
+      - name: Verify release APK and AAB signatures
+        if: steps.signing.outputs.release_signing_ready == 'true'
+        shell: bash
         run: |
           APK=$(find app/build/outputs/apk/release -name '*.apk' -print -quit)
           AAB=$(find app/build/outputs/bundle/release -name '*.aab' -print -quit)
-          if [ -z "$APK" ] || [ -z "$AAB" ]; then echo "Release APK or AAB missing"; exit 1; fi
-          if [ -n "$ANDROID_UPLOAD_KEYSTORE_PATH" ] && [ -f "$ANDROID_UPLOAD_KEYSTORE_PATH" ]; then
-            jarsigner -verify "$APK" >/dev/null
-            jarsigner -verify "$AAB" >/dev/null
-            echo "Release APK signature verified."
-            echo "Release AAB signature verified."
-          else
-            echo "::warning::Release APK/AAB exists but is unsigned; do not upload or distribute."
-          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$APK" && test -n "$AAB" && test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          jarsigner -verify "$AAB" >/dev/null
+          echo "Release APK signature verified."
+          echo "Release AAB signature verified."
       - uses: actions/upload-artifact@v4
         with:
           name: anis-one-install-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.release_signing_ready == 'true'
         with:
           name: anis-one-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: steps.signing.outputs.release_signing_ready == 'true'
         with:
           name: anis-one-play-store-aab
           path: app/build/outputs/bundle/release/*.aab
