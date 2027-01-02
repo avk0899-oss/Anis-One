@@ -15,11 +15,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download 53170345049 --repo "${GITHUB_REPOSITORY}" --name anis-one-release-apk --dir artifact
-          mkdir -p extracted
-          unzip -o artifact/*.zip -d extracted
-          test -s extracted/app-release.apk
+          test -s artifact/app-release.apk
       - name: Publish direct APK download on GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create anis-one-uptodown-2027-01-02 extracted/app-release.apk --repo "${GITHUB_REPOSITORY}" --title "ANIS ONE Signed APK" --notes "Signed release APK for ANIS ONE. This APK was built and signature-verified by GitHub Actions."
+          gh release create anis-one-uptodown-2027-01-02 artifact/app-release.apk --repo "${GITHUB_REPOSITORY}" --title "ANIS ONE Signed APK" --notes "Signed release APK for ANIS ONE. This APK was built and signature-verified by GitHub Actions."
